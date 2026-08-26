@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CPE 一星訓練場</title>
+<meta name="theme-color" content="#0E1730">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CPE 訓練場">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{
+    --ground:#E8ECF2; --surface:#FFFFFF;
+    --ink:#0E1730; --muted:#5C6987; --line:#C9D2E0;
+    --red:#E23B4E; --yellow:#F2B01E; --cyan:#12A3B4; --purple:#6A4CD6; --green:#17A05A;
+    --mono: ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    --sans: -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:620px;margin:0 auto;padding:0 15px calc(72px + env(safe-area-inset-bottom))}
+
+  /* board */
+  .board{position:sticky;top:0;z-index:20;background:var(--ground);padding:calc(12px + env(safe-area-inset-top)) 0 9px;border-bottom:1px solid var(--line);margin-bottom:16px}
+  .board-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .mark{font-family:var(--mono);font-size:12.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+  .mark b{color:var(--ink);font-weight:700}
+  .lang{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--surface);flex:none}
+  .lang button{border:0;background:transparent;font-family:var(--mono);font-size:11.5px;padding:5px 9px;color:var(--muted);cursor:pointer;border-right:1px solid var(--line)}
+  .lang button:last-child{border-right:0}
+  .lang button.on{background:var(--ink);color:#fff}
+  .board-bot{display:flex;align-items:center;gap:9px;margin-top:9px}
+  .pips{display:flex;gap:4px;flex:1}
+  .pip{flex:1;height:5px;border-radius:3px;background:var(--line);transition:background .25s}
+  .pip.on{background:var(--green)}
+  .stats{font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap;letter-spacing:.03em}
+  .stats b{font-size:14px;color:var(--ink)}
+
+  /* tabs */
+  .tabs{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface);margin-bottom:18px}
+  .tab{flex:1;padding:10px 2px;border:0;background:transparent;cursor:pointer;font-family:var(--sans);font-size:13.5px;color:var(--muted);border-right:1px solid var(--line)}
+  .tab:last-child{border-right:0}
+  .tab[aria-selected="true"]{background:var(--ink);color:#fff;font-weight:600}
+  .tab:focus-visible{outline:2px solid var(--purple);outline-offset:-2px}
+
+  /* card */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:19px 17px}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px;margin-bottom:11px}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .ask{font-size:18.5px;line-height:1.5;font-weight:600;margin:0}
+  .ask-en{font-size:15px;line-height:1.5;font-weight:500;margin:7px 0 0;color:#3B4763;font-family:var(--sans)}
+  .ask-en.solo{font-size:18.5px;font-weight:600;color:var(--ink);margin:0}
+  .sub{font-size:13.5px;color:var(--muted);margin:11px 0 0}
+  .sub code,code.i{font-family:var(--mono);background:var(--ground);padding:1px 5px;border-radius:4px;font-size:13px}
+
+  textarea{width:100%;font-family:var(--mono);font-size:15px;line-height:1.5;padding:12px;margin-top:15px;border:1.5px solid var(--line);border-radius:8px;background:#FBFCFE;color:var(--ink);resize:none;min-height:52px}
+  textarea:focus{outline:none;border-color:var(--purple)}
+  textarea:disabled{background:#F2F5F9;color:var(--muted)}
+
+  .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  button.act{font-family:var(--sans);font-size:14.5px;font-weight:600;padding:11px 17px;border-radius:8px;border:1.5px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer}
+  button.ghost{background:transparent;color:var(--ink);border-color:var(--line);font-weight:500}
+  button.act:active{transform:translateY(1px)}
+  button:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+
+  /* verdict */
+  .verdict{margin-top:15px;display:none}
+  .verdict.show{display:block}
+  .stamp{display:inline-block;font-family:var(--mono);font-weight:700;font-size:14.5px;letter-spacing:.09em;padding:5px 12px;border-radius:5px;border:2px solid;animation:slam .22s cubic-bezier(.2,1.6,.4,1)}
+  .stamp.ac{color:var(--green);border-color:var(--green);background:rgba(23,160,90,.07)}
+  .stamp.wa{color:var(--red);border-color:var(--red);background:rgba(226,59,78,.07)}
+  @keyframes slam{from{transform:scale(1.5) rotate(-4deg);opacity:0}to{transform:none;opacity:1}}
+  .note{font-size:13.5px;color:var(--muted);margin-top:10px}
+  pre.ans{font-family:var(--mono);font-size:14.5px;background:var(--ink);color:#EAF0FA;padding:12px;border-radius:8px;margin:10px 0 0;overflow-x:auto;white-space:pre-wrap;word-break:break-word;line-height:1.55}
+  pre.ans .alt{color:#8FA0C4}
+
+  /* explanation */
+  .why{margin-top:12px;border-left:3px solid var(--purple);background:rgba(106,76,214,.05);border-radius:0 8px 8px 0;padding:11px 13px}
+  .why h4{margin:0 0 5px;font-family:var(--mono);font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--purple)}
+  .why p{margin:0;font-size:14.5px;line-height:1.65}
+  .why p + p{margin-top:7px}
+  .why .trap{color:var(--red);font-weight:600}
+
+  /* steps */
+  .prob-id{font-family:var(--mono);font-size:12px;color:var(--muted);margin-bottom:5px}
+  .chip{display:block;width:100%;text-align:left;font-family:var(--sans);font-size:15px;line-height:1.5;padding:11px 13px;margin-bottom:8px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}
+  .chip .n{font-family:var(--mono);font-size:12px;color:var(--muted);margin-right:9px}
+  .chip.done{border-color:var(--green);background:rgba(23,160,90,.06);cursor:default}
+  .chip.done .n{color:var(--green);font-weight:700}
+  .chip.bad{animation:shake .3s}
+  @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+  /* phrases */
+  .pcat{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:20px 0 8px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+  .pcat:first-child{margin-top:0}
+  .ph{border:1.5px solid var(--line);border-radius:8px;padding:11px 13px;margin-bottom:8px;cursor:pointer;background:var(--surface)}
+  .ph .en{font-family:var(--mono);font-size:14px;line-height:1.5}
+  .ph .zh{font-size:14.5px;color:var(--muted);margin-top:6px;display:none}
+  .ph.open{border-color:var(--cyan);background:rgba(18,163,180,.04)}
+  .ph.open .zh{display:block}
+  .ph .zh b{color:var(--ink)}
+
+  /* list */
+  .item{display:flex;gap:11px;align-items:flex-start;padding:7px 0;cursor:pointer}
+  .box{width:19px;height:19px;flex:none;margin-top:3px;border:1.5px solid var(--line);border-radius:5px;background:var(--surface);position:relative}
+  .item.on .box{background:var(--green);border-color:var(--green)}
+  .item.on .box::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(42deg)}
+  .item.on .nm{color:var(--muted);text-decoration:line-through}
+  .nm{font-size:15px;line-height:1.45}
+  .id{display:block;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+
+  .backup{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+  .backup h4{margin:0 0 4px;font-size:14.5px}
+  .backup p{margin:0 0 10px;font-size:13px;color:var(--muted);line-height:1.6}
+  .backup textarea{margin-top:0;font-size:12px;min-height:70px}
+
+  .foot{font-size:13px;color:var(--muted);margin-top:22px;line-height:1.7}
+  .hide{display:none}
+
+  #sky{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+  .balloon{position:absolute;bottom:-70px;width:32px;animation:rise 2.1s ease-in forwards}
+  @keyframes rise{0%{transform:translateY(0) rotate(-6deg);opacity:0}12%{opacity:1}100%{transform:translateY(-108vh) rotate(7deg);opacity:0}}
+
+  @media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}#sky{display:none}}
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<div class="wrap">
+
+  <div class="board">
+    <div class="board-top">
+      <div class="mark"><b>CPE</b> 一星訓練場</div>
+      <div class="lang" id="lang">
+        <button data-l="zh" class="on">中</button>
+        <button data-l="both">雙語</button>
+        <button data-l="en">EN</button>
+      </div>
+    </div>
+    <div class="board-bot">
+      <div class="pips" id="pips"></div>
+      <div class="stats">連續 <b id="s-streak">0</b> 天 · AC <b id="s-ac">0</b></div>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-v="drill">語法速打</button>
+    <button class="tab" role="tab" aria-selected="false" data-v="steps">題型拆解</button>
+    <button class="tab" role="tab" aria-selected="false" data-v="eng">英文題意</button>
+    <button class="tab" role="tab" aria-selected="false" data-v="list">49 題</button>
+  </div>
+
+  <section id="v-drill">
+    <div class="card">
+      <div class="eyebrow"><span class="dot" id="d-dot"></span><span id="d-cat">—</span></div>
+      <p class="ask" id="d-zh">—</p>
+      <p class="ask-en" id="d-en"></p>
+      <p class="sub" id="d-sub"></p>
+      <textarea id="d-in" rows="2" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="在這裡打出 Python"></textarea>
+      <div class="verdict" id="d-vd"></div>
+      <div class="row">
+        <button class="act" id="d-go">送出評判</button>
+        <button class="act ghost" id="d-hint">提示</button>
+        <button class="act ghost hide" id="d-next">下一題 →</button>
+      </div>
+    </div>
+    <p class="foot">按 Enter 送出。答錯不會直接跳過——要照著把正確寫法打一次，手才會記得。</p>
+  </section>
+
+  <section id="v-steps" class="hide">
+    <div class="card">
+      <div class="eyebrow"><span class="dot" style="background:var(--purple)"></span><span>題意 → 步驟</span></div>
+      <div class="prob-id" id="p-id">—</div>
+      <p class="ask" id="p-name">—</p>
+      <p class="sub" id="p-desc" style="font-size:15px;color:var(--ink)"></p>
+      <p class="sub" id="p-desc-en"></p>
+      <div id="p-chips" style="margin-top:15px"></div>
+      <div class="verdict" id="p-vd"></div>
+      <div class="row"><button class="act ghost" id="p-next">換一題 →</button></div>
+    </div>
+    <p class="foot">照正確順序點下去，全對才給你看程式碼。先想清楚再看 code。</p>
+  </section>
+
+  <section id="v-eng" class="hide">
+    <div class="card">
+      <div class="eyebrow"><span class="dot" style="background:var(--cyan)"></span><span>考題常見英文</span></div>
+      <p class="sub" style="margin:0 0 16px">點一下看中文。這些句型在 UVa 題目裡反覆出現，認得就夠讀懂七成題目。</p>
+      <div id="e-body"></div>
+    </div>
+  </section>
+
+  <section id="v-list" class="hide">
+    <div class="card">
+      <div class="eyebrow"><span class="dot" style="background:var(--yellow)"></span><span id="l-count">0 / 49</span></div>
+      <div id="l-body"></div>
+      <div class="backup">
+        <h4>備份與還原</h4>
+        <p>換裝置、或怕資料掉了，就把這串複製起來貼到別台。</p>
+        <textarea id="bk" rows="3" spellcheck="false"></textarea>
+        <div class="row">
+          <button class="act ghost" id="bk-out">匯出進度</button>
+          <button class="act ghost" id="bk-in">貼上還原</button>
+        </div>
+        <p id="bk-msg" style="margin-top:10px"></p>
+      </div>
+    </div>
+    <p class="foot">官方一顆星選集，每場考試至少出一題、且必在前三題。<br>來源：cpe.cse.nsysu.edu.tw</p>
+  </section>
+
+</div>
+<script>
+/* ===================== 分類 ===================== */
+const CATS = {
+  io:    {zh:"輸入輸出",     en:"Input / Output",   c:"var(--cyan)"},
+  str:   {zh:"字元與字串",   en:"Strings",          c:"var(--purple)"},
+  math:  {zh:"數學計算",     en:"Arithmetic",       c:"var(--red)"},
+  base:  {zh:"進位制轉換",   en:"Number Bases",     c:"var(--yellow)"},
+  prime: {zh:"質數與因數",   en:"Primes & Divisors",c:"var(--green)"},
+  sort:  {zh:"排序與中位數", en:"Sorting",          c:"var(--cyan)"},
+  sim:   {zh:"模擬與結構",   en:"Simulation",       c:"var(--purple)"}
+};
+
+/* ===================== 語法速打 ===================== */
+const D = [
+/* ---- io ---- */
+{c:"io", zh:"讀入一行文字，存進變數 s", en:"Read one line of text into the variable s.",
+ a:["s = input()"],
+ w:["<code class='i'>input()</code> 讀一行，並且自動幫你去掉結尾的換行符號，回傳的是<b>字串</b>。",
+    "<span class='trap'>常見坑：</span>它回傳的永遠是 str。就算輸入是 5，你拿到的也是 '5'，直接拿去做加法會變成字串相接或直接爆錯。"]},
+
+{c:"io", zh:"讀入一行，轉成整數存進 n", en:"Read one line and store it as an integer in n.",
+ a:["n = int(input())"],
+ w:["由內往外看：先 <code class='i'>input()</code> 拿到字串，再用 <code class='i'>int()</code> 把它轉成整數。函式是一層一層包的，最內層先執行。",
+    "如果是小數就換成 <code class='i'>float(input())</code>。"]},
+
+{c:"io", zh:"一行有兩個空白分隔的整數，分別存進 a 和 b", en:"A line contains two space-separated integers; store them in a and b.",
+ a:["a, b = map(int, input().split())"],
+ w:["三個動作串起來：<code class='i'>.split()</code> 把 '3 5' 切成 ['3','5']，<code class='i'>map(int, …)</code> 把每一格都套上 int，左邊寫兩個變數就會自動拆開來裝。",
+    "要三個數就寫 <code class='i'>a, b, c = …</code>，數量對不上會直接報錯。這是 CPE 一星題最常用的一行。"]},
+
+{c:"io", zh:"一行有不定個數的整數，全部存成串列 nums", en:"A line contains an unknown number of integers; store them all in a list called nums.",
+ a:["nums = list(map(int, input().split()))"],
+ w:["跟上一題同樣的組合，差別在數量不確定，所以不能用 a, b 去接，要用 <code class='i'>list()</code> 整個裝成串列。",
+    "<span class='trap'>為什麼要包 list：</span>map 回傳的是一次性的迭代器，跑完就沒了。包成 list 才能重複使用、才能取 nums[0]、才能 len()。"]},
+
+{c:"io", zh:"逐行讀到檔案結尾，每行放進 line（寫出 for 那一行）", en:"Loop over every line until end of file, putting each line in line.",
+ a:["for line in sys.stdin:"], hint:"import sys",
+ w:["UVa 題目大多沒告訴你有幾筆測資，就是「一直讀到沒東西為止」。<code class='i'>sys.stdin</code> 本身就是可迭代的，直接 for 就會逐行吐出來。",
+    "<span class='trap'>注意：</span>拿到的 line 尾巴帶著換行符號，通常要接 <code class='i'>line.split()</code> 或 <code class='i'>line.strip()</code>。空白行也會被讀進來，記得跳過。"]},
+
+{c:"io", zh:"用 try 讀到沒東西就跳出，寫出攔截的那一行 except", en:"Write the except clause that catches running out of input.",
+ a:["except EOFError:"],
+ w:["另一種 EOF 寫法：<code class='i'>while True:</code> 裡面 try 讀資料，讀不到時 <code class='i'>input()</code> 會丟出 EOFError，攔下來 break 就結束。",
+    "兩種寫法擇一就好。for line in sys.stdin 比較短，try/except 在需要一次讀多行時比較靈活。"]},
+
+{c:"io", zh:"一次把所有輸入讀進來、切成 token 串列 data", en:"Read the whole input at once and split it into a list of tokens called data.",
+ a:["data = sys.stdin.read().split()"], hint:"import sys",
+ w:["<code class='i'>.read()</code> 一口氣把全部輸入吃成一個大字串，<code class='i'>.split()</code> 不給參數時會依任何空白（含換行）切開。",
+    "好處是完全不用管換行怎麼分佈，之後用一個指標往後拿就好。資料量大時這也是最快的讀法。"]},
+
+{c:"io", zh:"印出 x，結尾接一個空白而不是換行", en:"Print x followed by a space instead of a newline.",
+ a:["print(x, end=' ')"],
+ w:["<code class='i'>print</code> 預設 <code class='i'>end='\\n'</code>，改掉它就能控制結尾。",
+    "<span class='trap'>提醒：</span>行尾多一個空白有時會被 judge 判 WA。要在同一行印多個值，優先用 <code class='i'>print(a, b)</code> 或 join，比較安全。"]},
+
+{c:"io", zh:"把整數串列 nums 用空白接起來印成一行", en:"Print the integer list nums as one line, separated by spaces.",
+ a:["print(' '.join(map(str, nums)))"],
+ w:["<code class='i'>join</code> 是「用我這個字串去黏」，所以寫法是 <code class='i'>分隔符.join(串列)</code>，順序容易寫反。",
+    "<span class='trap'>關鍵：</span>join 只吃字串，串列裡是數字會直接爆 TypeError，所以一定要先 <code class='i'>map(str, …)</code> 全部轉成字串。"]},
+
+{c:"io", zh:"印出 Case 1: 42 這種格式（變數是 i 和 ans，用 f-string）", en:"Print in the format Case 1: 42 using variables i and ans (f-string).",
+ a:["print(f'Case {i}: {ans}')"],
+ w:["字串前面加 f，大括號裡就會被換成變數的值。這是 UVa 極常見的輸出格式。",
+    "<span class='trap'>格式要一字不差：</span>大小寫、冒號、冒號後面那個空白，錯一個就是 WA。抄題目原文的格式，不要憑印象打。"]},
+
+{c:"io", zh:"印出 x，固定保留小數點後兩位", en:"Print x rounded to exactly two decimal places.",
+ a:["print(f'{x:.2f}')"],
+ w:["冒號後面是格式規格：<code class='i'>.2f</code> 表示固定小數兩位，不足會補 0（3 會印成 3.00）。",
+    "題目說 two decimal places 就一定要用這個，直接 print(x) 會印出 3.0 或一長串浮點數而被判 WA。"]},
+
+{c:"io", zh:"印出 x，靠右對齊、總寬度 5", en:"Print x right-aligned in a field of width 5.",
+ a:["print(f'{x:>5}')"],
+ w:["<code class='i'>&gt;</code> 靠右、<code class='i'>&lt;</code> 靠左、<code class='i'>^</code> 置中，後面的數字是總寬度，不足補空白。",
+    "補 0 的話寫 <code class='i'>{x:05}</code>。題目要求排成表格時很常用。"]},
+
+/* ---- str ---- */
+{c:"str", zh:"把 s 轉成全大寫（運算式就好）", en:"Convert s to uppercase (expression only).",
+ a:["s.upper()"],
+ w:["字串在 Python 裡是不可變的，所以 upper() 是<b>回傳一個新字串</b>，原本的 s 不會變。",
+    "要留下結果得寫 <code class='i'>s = s.upper()</code>。小寫是 <code class='i'>.lower()</code>。"]},
+
+{c:"str", zh:"把 s 整個反過來（運算式）", en:"Reverse the string s (expression only).",
+ a:["s[::-1]"],
+ w:["切片的完整寫法是 <code class='i'>[起點:終點:間隔]</code>。前兩個留空代表整段，間隔給 -1 就是倒著走。",
+    "串列也吃同一招，<code class='i'>nums[::-1]</code> 就是反轉串列。回文題必背。"]},
+
+{c:"str", zh:"判斷 s 是不是回文，寫出那個布林運算式", en:"Write the boolean expression that tests whether s is a palindrome.",
+ a:["s == s[::-1]"],
+ w:["回文的定義就是「正著讀等於反著讀」，翻譯成程式就是把原字串跟反轉後的比較。",
+    "<span class='trap'>實戰要注意：</span>題目常說忽略大小寫或忽略標點，那要先清理過再比，例如 <code class='i'>t = s.lower()</code> 之後比 t。"]},
+
+{c:"str", zh:"去掉 s 前後的空白與換行", en:"Strip leading and trailing whitespace from s.",
+ a:["s.strip()"],
+ w:["strip() 砍掉頭尾的空白、tab、換行。只砍右邊用 <code class='i'>.rstrip()</code>，只砍左邊 <code class='i'>.lstrip()</code>。",
+    "從 sys.stdin 讀進來的每行都帶換行，做字元比對前幾乎都要先 strip。"]},
+
+{c:"str", zh:"把 s 依逗號切成串列", en:"Split s into a list on commas.",
+ a:["s.split(',')"],
+ w:["<code class='i'>split()</code> 不給參數 = 依任何空白切、且自動忽略連續空白；給參數就是嚴格依那個字元切。",
+    "<span class='trap'>差別很重要：</span><code class='i'>'a,,b'.split(',')</code> 會得到 ['a','','b']，中間那個空字串不會被吃掉。"]},
+
+{c:"str", zh:"算 s 裡面出現幾個字母 a", en:"Count how many times the letter a appears in s.",
+ a:["s.count('a')"],
+ w:["count 數的是不重疊的出現次數，也可以數多字元子字串，例如 <code class='i'>s.count('ab')</code>。",
+    "要一次數全部字元的頻率，用 <code class='i'>Counter(s)</code> 比較快。"]},
+
+{c:"str", zh:"取得字元 c 的 ASCII 碼", en:"Get the ASCII code of the character c.",
+ a:["ord(c)"],
+ w:["<code class='i'>ord</code> 吃一個字元回傳數字，<code class='i'>chr</code> 反過來。加解密題全靠這兩個。",
+    "記幾個定位點很有用：'A' 是 65、'a' 是 97、'0' 是 48。所以 <code class='i'>ord(c) - ord('A')</code> 就能把字母轉成 0~25。"]},
+
+{c:"str", zh:"把 ASCII 碼 65 轉回字元", en:"Convert the ASCII code 65 back into a character.",
+ a:["chr(65)"],
+ w:["chr(65) 是 'A'。凱撒位移題的標準做法是 ord 轉數字 → 做運算 → chr 轉回來。",
+    "位移要繞回頭時記得取模，例如 <code class='i'>chr((ord(c) - 65 + k) % 26 + 65)</code>。"]},
+
+{c:"str", zh:"判斷字元 ch 是不是數字", en:"Check whether the character ch is a digit.",
+ a:["ch.isdigit()"],
+ w:["同一家族還有 <code class='i'>.isalpha()</code> 字母、<code class='i'>.isalnum()</code> 字母或數字、<code class='i'>.isspace()</code> 空白、<code class='i'>.isupper()</code> 大寫。",
+    "這些都回傳 True/False，可以直接放進 if 或 comprehension 的條件。"]},
+
+{c:"str", zh:"把 s 裡所有的 a 換成 b", en:"Replace every a in s with b.",
+ a:["s.replace('a', 'b')"],
+ w:["一樣是回傳新字串，不改原本的 s。第三個參數可以限制次數：<code class='i'>s.replace('a','b',1)</code> 只換第一個。",
+    "要一次換掉很多種字元，用 <code class='i'>str.maketrans</code> 搭配 <code class='i'>translate</code> 比較乾淨。"]},
+
+{c:"str", zh:"只留下 s 裡的英文字母，組成新字串", en:"Build a new string containing only the letters of s.",
+ a:["''.join(ch for ch in s if ch.isalpha())","''.join([ch for ch in s if ch.isalpha()])"],
+ w:["拆成三段讀：<code class='i'>for ch in s</code> 逐字走 → <code class='i'>if ch.isalpha()</code> 篩選 → 前面的 ch 是要留下的東西 → 最後用空字串黏起來。",
+    "這個「篩選＋重組」的骨架幾乎所有清洗字串的題目都在用，值得背到手滑。"]},
+
+{c:"str", zh:"走訪 s，同時拿到索引 i 和字元 ch（寫出 for 那一行）", en:"Loop over s getting both the index i and the character ch.",
+ a:["for i, ch in enumerate(s):"],
+ w:["<code class='i'>enumerate</code> 每次吐出一組 (索引, 元素)，左邊寫兩個變數就自動接住。",
+    "比 <code class='i'>for i in range(len(s)):</code> 再 s[i] 好讀，也不容易寫錯邊界。要從 1 開始編號：<code class='i'>enumerate(s, 1)</code>。"]},
+
+/* ---- math ---- */
+{c:"math", zh:"a 除以 b 的整數商（運算式）", en:"The integer quotient of a divided by b.",
+ a:["a // b"],
+ w:["<span class='trap'>Python 3 的大坑：</span>單斜線 <code class='i'>/</code> 一律回傳小數，7/2 是 3.5。要整數商必須用雙斜線。",
+    "所以拿 <code class='i'>/</code> 的結果去當串列索引會直接 TypeError，這是很多人第一次寫 Python 解題最常炸的地方。"]},
+
+{c:"math", zh:"a 除以 b 的餘數", en:"The remainder of a divided by b.",
+ a:["a % b"],
+ w:["取餘數是判斷整除、奇偶、循環的萬用工具。<code class='i'>n % 2</code> 是 0 就是偶數。",
+    "<span class='trap'>負數要小心：</span>Python 的 <code class='i'>-7 % 3</code> 等於 2（跟 C 的 -1 不一樣）。做循環位移時這反而方便。"]},
+
+{c:"math", zh:"x 的絕對值", en:"The absolute value of x.",
+ a:["abs(x)"],
+ w:["內建函式，不用 import。求「距離」「差多少」的題目一定用得到。",
+    "例如 Hashmat 那題整題就是輸出 <code class='i'>abs(a - b)</code>。"]},
+
+{c:"math", zh:"2 的 10 次方", en:"Two to the power of ten.",
+ a:["2 ** 10"],
+ w:["雙星號就是次方。<code class='i'>pow(2, 10)</code> 也可以。",
+    "Python 的整數沒有上限，2 ** 100 照算不會溢位——這是用 Python 打 CPE 的一大優勢，C++ 遇到大數還得自己刻。"]},
+
+{c:"math", zh:"n 的平方根", en:"The square root of n.",
+ a:["math.sqrt(n)","n ** 0.5"], hint:"import math",
+ w:["兩種都可以。<code class='i'>n ** 0.5</code> 不用 import，比較省事。",
+    "<span class='trap'>浮點誤差：</span>判斷完全平方數時，別直接比 <code class='i'>sqrt(n) == int(sqrt(n))</code>，先取 <code class='i'>r = int(n ** 0.5)</code> 再檢查 <code class='i'>r * r == n</code> 才穩。"]},
+
+{c:"math", zh:"x 除以 y 之後無條件進位", en:"Divide x by y and round up.",
+ a:["math.ceil(x / y)","-(-x // y)"], hint:"import math",
+ w:["<code class='i'>math.ceil</code> 是無條件進位、<code class='i'>math.floor</code> 是捨去。",
+    "整數運算的技巧寫法是 <code class='i'>-(-x // y)</code>，全程用整數所以不會有浮點誤差，數字很大時比較保險。"]},
+
+{c:"math", zh:"1 一路加到 n 的總和（用內建函式）", en:"The sum of all integers from 1 to n.",
+ a:["sum(range(1, n + 1))"],
+ w:["<span class='trap'>range 的鐵則：</span>含頭不含尾。要包含 n 就必須寫 n + 1，這是最常見的 off-by-one 錯誤來源。",
+    "<code class='i'>range(a, b, step)</code> 的第三個參數是間隔，<code class='i'>range(1, n+1, 2)</code> 就是只取奇數。"]},
+
+{c:"math", zh:"a 和 b 的最大公因數", en:"The greatest common divisor of a and b.",
+ a:["math.gcd(a, b)"], hint:"import math",
+ w:["標準函式庫直接有，不用自己寫輾轉相除。最小公倍數用 <code class='i'>a * b // math.gcd(a, b)</code>。",
+    "考場是 Python 3.9，<code class='i'>math.lcm</code> 也已經可以用了。"]},
+
+{c:"math", zh:"判斷 n 是偶數的布林運算式", en:"The boolean expression that tests whether n is even.",
+ a:["n % 2 == 0"],
+ w:["取餘數為 0 就是整除。奇數寫 <code class='i'>n % 2 == 1</code>，或直接 <code class='i'>n % 2</code>（非 0 在 if 裡就算 True）。",
+    "Python 把 0、空字串、空串列都當成 False，所以 <code class='i'>if n % 2:</code> 讀起來就是「如果是奇數」。"]},
+
+{c:"math", zh:"取出 nums 裡所有偶數，組成新串列", en:"Build a new list of all the even numbers in nums.",
+ a:["[x for x in nums if x % 2 == 0]"],
+ w:["串列生成式的完整骨架：<code class='i'>[要放什麼 for 變數 in 來源 if 條件]</code>。條件放最後面，可有可無。",
+    "「要放什麼」可以做運算，例如 <code class='i'>[x * 2 for x in nums]</code> 全部翻倍。這個式子在一星題出現率極高。"]},
+
+/* ---- base ---- */
+{c:"base", zh:"把二進位字串 s 轉成十進位整數", en:"Convert the binary string s to a decimal integer.",
+ a:["int(s, 2)"],
+ w:["<code class='i'>int</code> 的第二個參數是「原本是幾進位」。八進位給 8、十六進位給 16，最大到 36。",
+    "所以整個進位制轉換題常常一行就結束，不用自己乘 2 的次方。"]},
+
+{c:"base", zh:"把整數 n 轉成二進位字串，不要 0b 前綴", en:"Convert n to a binary string without the 0b prefix.",
+ a:["bin(n)[2:]"],
+ w:["<code class='i'>bin(5)</code> 給的是 '0b101'，前兩個字元是前綴，用切片 <code class='i'>[2:]</code> 從第 3 個字元開始取就切掉了。",
+    "另一種寫法是 <code class='i'>f'{n:b}'</code>，本來就不帶前綴，還能補零：<code class='i'>f'{n:08b}'</code>。"]},
+
+{c:"base", zh:"把整數 n 轉成十六進位字串，不要前綴", en:"Convert n to a hexadecimal string without the prefix.",
+ a:["hex(n)[2:]"],
+ w:["跟 bin 同一套。<code class='i'>oct()</code> 是八進位，前綴也是兩個字元。",
+    "要大寫的 A~F 用 <code class='i'>f'{n:X}'</code>，小寫用 <code class='i'>f'{n:x}'</code>。題目會明講要哪種。"]},
+
+{c:"base", zh:"算 n 的二進位表示裡有幾個 1", en:"Count the number of 1 bits in n.",
+ a:["bin(n).count('1')"],
+ w:["先轉成字串再數字元，是最好記的寫法。前綴 '0b' 裡沒有 1，所以不用先切掉也不會多算。",
+    "Parity（判斷 1 的個數是奇是偶）那題就是這行再 % 2。"]},
+
+{c:"base", zh:"把 s 當成 16 進位字串轉成整數", en:"Parse s as a hexadecimal string into an integer.",
+ a:["int(s, 16)"],
+ w:["int(s, 16) 可以吃 'ff'、'FF'，也可以吃帶前綴的 '0xff'，都能正確解析。",
+    "反過來要輸出十六進位就用前一題的 hex 或 f-string 格式。"]},
+
+/* ---- prime ---- */
+{c:"prime", zh:"從 2 試除到根號 n，寫出那一行 for", en:"Write the for line that trial-divides from 2 up to the square root of n.",
+ a:["for i in range(2, int(n ** 0.5) + 1):"],
+ w:["判斷質數只需要試到根號 n：因數一定成對出現，超過根號的那一半必然已經被檢查過了。",
+    "<span class='trap'>兩個 +1 都不能少：</span>range 不含尾，而 int() 是無條件捨去，所以要 +1 才能真的檢查到根號本身（否則 n=4、9、25 這種會被誤判成質數）。"]},
+
+{c:"prime", zh:"判斷 n 能被 3 整除的布林運算式", en:"The boolean expression that tests whether n is divisible by 3.",
+ a:["n % 3 == 0"],
+ w:["整除判斷的通式就是餘數為 0。",
+    "同時被 3 和 5 整除寫 <code class='i'>n % 3 == 0 and n % 5 == 0</code>，也可以直接 <code class='i'>n % 15 == 0</code>。"]},
+
+{c:"prime", zh:"算出 n 有幾個因數（一行搞定）", en:"Count how many divisors n has, in one line.",
+ a:["sum(1 for i in range(1, n + 1) if n % i == 0)"],
+ w:["技巧是「符合條件就丟一個 1 出來，全部加起來就是個數」。這個模式可以數任何東西。",
+    "n 很大時這樣會太慢，要改成只跑到根號 n、每找到一個因數就算兩個。一星題通常不用擔心。"]},
+
+{c:"prime", zh:"n 的所有位數加總（n 是整數）", en:"Sum the digits of the integer n.",
+ a:["sum(int(d) for d in str(n))"],
+ w:["整數沒辦法直接逐位走訪，所以先 <code class='i'>str(n)</code> 變字串，字串就能一個字一個字跑。",
+    "每個 d 是字元要再 int() 轉回數字。這招在 2 the 9s、Summing Digits 那幾題直接就是解法。"]},
+
+/* ---- sort ---- */
+{c:"sort", zh:"把串列 nums 由小到大就地排序", en:"Sort the list nums in place, ascending.",
+ a:["nums.sort()"],
+ w:["<span class='trap'>最容易搞混的一組：</span><code class='i'>nums.sort()</code> 改的是 nums 本身、回傳 None；<code class='i'>sorted(nums)</code> 不動原本的、回傳新串列。",
+    "所以寫 <code class='i'>nums = nums.sort()</code> 會讓 nums 變成 None，然後下一行整個炸掉。"]},
+
+{c:"sort", zh:"由大到小排序 nums，回傳一個新串列", en:"Return a new list with nums sorted in descending order.",
+ a:["sorted(nums, reverse=True)"],
+ w:["<code class='i'>reverse=True</code> 兩種寫法都吃：<code class='i'>nums.sort(reverse=True)</code> 也可以。",
+    "sorted() 還能吃字串或任何可迭代物件，回傳的一定是串列。"]},
+
+{c:"sort", zh:"把 words 依字串長度排序", en:"Sort words by string length.",
+ a:["sorted(words, key=len)"],
+ w:["<code class='i'>key</code> 是「拿什麼當比較依據」。給 len 就是拿長度比，原本的元素不會被改掉。",
+    "自訂規則用 lambda，例如依第二個字元排：<code class='i'>key=lambda s: s[1]</code>。"]},
+
+{c:"sort", zh:"nums 已排序、長度為奇數，取出中位數", en:"nums is sorted and has odd length; get the median.",
+ a:["nums[len(nums) // 2]"],
+ w:["長度 5 的串列索引是 0~4，5 // 2 = 2 剛好是正中間。整數除法在這裡剛好幫你取到中點。",
+    "偶數長度時中位數有兩個，Vito's family 那題取哪一個都對，因為兩者的距離總和相同。"]},
+
+{c:"sort", zh:"找出 nums 的最大值", en:"Find the maximum value in nums.",
+ a:["max(nums)"],
+ w:["<code class='i'>max</code>／<code class='i'>min</code> 也吃 key，例如最長的字串 <code class='i'>max(words, key=len)</code>。",
+    "要知道是「第幾個」最大，用 <code class='i'>nums.index(max(nums))</code>。"]},
+
+{c:"sort", zh:"pairs 是 (字, 次數)，要「次數多到少、同次數字小到大」，寫出 key 那段", en:"pairs holds (word, count); sort by count descending, then word ascending. Write the key.",
+ a:["key=lambda p: (-p[1], p[0])"],
+ w:["<span class='trap'>多重排序的核心技巧：</span>key 回傳 tuple，Python 會先比第一個、平手才比第二個。",
+    "要某一項倒著排，數字就加負號（-p[1]）。字串不能加負號，所以遇到「字串要倒序」得改用 <code class='i'>reverse=True</code> 分兩次排序處理。Tell me the frequencies 那題就靠這行。"]},
+
+/* ---- sim ---- */
+{c:"sim", zh:"建立 3 列 4 行、全填 0 的二維串列 g", en:"Create a 3-row, 4-column 2D list g filled with zeros.",
+ a:["g = [[0] * 4 for _ in range(3)]"],
+ w:["<span class='trap'>絕對不能寫 <code class='i'>[[0]*4]*3</code>：</span>那樣三列會是同一個串列的三個參照，改 g[0][0] 會三列一起變，Minesweeper 這種題目直接全錯。",
+    "用 for 產生才會是三個獨立的列。<code class='i'>_</code> 是慣例，表示「這個變數我不會用到」。"]},
+
+{c:"sim", zh:"統計 nums 裡每個數字出現次數（用 collections 的工具）", en:"Count how many times each number appears in nums.",
+ a:["Counter(nums)"], hint:"from collections import Counter",
+ w:["Counter 出來像字典：<code class='i'>c[3]</code> 就是 3 出現幾次，沒出現的鍵回 0 而不會噴 KeyError。",
+    "<code class='i'>c.most_common()</code> 直接給你依次數排好的 (值, 次數) 串列，頻率統計題非常好用。"]},
+
+{c:"sim", zh:"重複執行 t 次的迴圈，寫出那一行", en:"Write the loop line that repeats t times.",
+ a:["for _ in range(t):"],
+ w:["題目第一行給測資筆數時的標準開場：<code class='i'>t = int(input())</code> 然後這行。",
+    "如果輸出要編號，改成 <code class='i'>for k in range(1, t + 1):</code>，k 就直接是 Case 的號碼。"]},
+
+{c:"sim", zh:"判斷 (r, c) 有沒有超出 n 列 m 行的邊界（超出為 True）", en:"Test whether (r, c) is outside an n-by-m grid (True means outside).",
+ a:["r < 0 or r >= n or c < 0 or c >= m"],
+ w:["<span class='trap'>四個方向都要檢查：</span>只檢查上限、忘了負數，是格子題最常見的 bug。Python 的負索引不會報錯，會默默從尾巴繞回去，錯得無聲無息。",
+    "也可以寫成 <code class='i'>not (0 <= r < n and 0 <= c < m)</code>，Python 允許這種連續比較，比較好讀。"]},
+
+{c:"sim", zh:"交換 a 和 b 兩個變數的值", en:"Swap the values of a and b.",
+ a:["a, b = b, a"],
+ w:["Python 右邊會先整組算完再一次指派，所以不需要暫存變數。",
+    "Train Swapping 那種泡沫排序計數題會一直用到。"]}
+];
+
+/* ===================== 題型拆解 ===================== */
+const P = [
+{id:"CPE10406 / UVA10041", name:"Vito's family",
+ zh:"多筆測資。每筆給親戚人數和他們各自住的街號，要找一個位置，使得到所有親戚的距離總和最小，輸出這個最小總和。",
+ en:"Several test cases. Each gives the number of relatives and the street numbers where they live. Find a location minimising the sum of distances to all relatives, and output that minimum sum.",
+ steps:[
+  {zh:"讀入這筆測資的親戚人數與所有街號", en:"Read the count and all street numbers for this case"},
+  {zh:"把街號由小到大排序", en:"Sort the street numbers in ascending order"},
+  {zh:"取出排序後的中位數", en:"Take the median of the sorted list"},
+  {zh:"把每個街號減中位數取絕對值，全部加總", en:"Sum the absolute difference between each street and the median"},
+  {zh:"輸出這筆的總和", en:"Print the total for this case"}],
+ code:"n, *st = map(int, input().split())\nst.sort()\nmid = st[len(st) // 2]\nprint(sum(abs(x - mid) for x in st))",
+ key:"關鍵在「最小距離總和的點是中位數，不是平均數」。想通這件事，整題就剩四行。"},
+
+{id:"CPE10407 / UVA10055", name:"Hashmat the brave warrior",
+ zh:"每行給兩個整數：自己的兵力與敵方兵力。輸出兩者相差多少。數字可能很大。",
+ en:"Each line gives two integers: your own troops and the opponent's. Output the difference between them. The numbers can be very large.",
+ steps:[
+  {zh:"逐行讀到檔案結尾", en:"Read line by line until end of file"},
+  {zh:"把這行切成兩個整數", en:"Split the line into two integers"},
+  {zh:"相減後取絕對值", en:"Subtract and take the absolute value"},
+  {zh:"輸出結果", en:"Print the result"}],
+ code:"import sys\nfor line in sys.stdin:\n    if not line.strip():\n        continue\n    a, b = map(int, line.split())\n    print(abs(a - b))",
+ key:"C/C++ 解這題要用 long long 才不會溢位，Python 完全不用管。你的難點只在 EOF 迴圈。"},
+
+{id:"CPE10411 / UVA10071", name:"Back to High School Physics",
+ zh:"給初速 v 與時間 t：粒子等加速運動，在第 t 秒時速度為 v。求它在 2t 秒內移動的距離。",
+ en:"Given initial velocity v and time t: a particle moves with uniform acceleration and has velocity v at time t. Find the distance it travels in 2t seconds.",
+ steps:[
+  {zh:"逐行讀到檔案結尾", en:"Read line by line until end of file"},
+  {zh:"取出 v 和 t", en:"Extract v and t"},
+  {zh:"套公式算出 2 * v * t", en:"Apply the formula 2 * v * t"},
+  {zh:"輸出結果", en:"Print the result"}],
+ code:"import sys\nfor line in sys.stdin:\n    if not line.strip():\n        continue\n    v, t = map(int, line.split())\n    print(2 * v * t)",
+ key:"整題的程式只有一行運算。這種題考的是你敢不敢相信答案就這麼簡單——別被物理敘述嚇到。"},
+
+{id:"CPE10400 / UVA100", name:"The 3n + 1 problem",
+ zh:"給 i 和 j，對區間內每個數做 Collatz 運算（偶數除以 2、奇數乘 3 加 1，直到變成 1），找出最長的運算長度。注意 i 可能大於 j，但輸出時要照原順序印出 i 和 j。",
+ en:"Given i and j, run the Collatz process on every number in the range and find the longest cycle length. Note that i may be greater than j, but you must print i and j in the original order.",
+ steps:[
+  {zh:"讀入 i 和 j，先原樣記下來", en:"Read i and j, keeping the original order"},
+  {zh:"決定實際要跑的範圍（較小值到較大值）", en:"Work out the actual range: smaller value to larger value"},
+  {zh:"對範圍內每個數字算出 Collatz 長度", en:"Compute the Collatz length for each number in the range"},
+  {zh:"記錄過程中出現的最大長度", en:"Track the largest length seen"},
+  {zh:"照原順序輸出 i、j、最大長度", en:"Print i, j and the maximum length in the original order"}],
+ code:"import sys\n\ndef length(n):\n    c = 1\n    while n != 1:\n        n = n // 2 if n % 2 == 0 else 3 * n + 1\n        c += 1\n    return c\n\nfor line in sys.stdin:\n    if not line.strip():\n        continue\n    i, j = map(int, line.split())\n    lo, hi = min(i, j), max(i, j)\n    print(i, j, max(length(k) for k in range(lo, hi + 1)))",
+ key:"這題的陷阱不在演算法，在「i 可能大於 j」。無數人卡在這裡拿 WA。讀題時看到 not necessarily 之類的字眼要特別警覺。"},
+
+{id:"CPE10405 / UVA10038", name:"Jolly Jumpers",
+ zh:"一串 n 個數字，如果相鄰兩數的差取絕對值後，恰好是 1 到 n-1 每個各出現一次，就叫 jolly。輸出 Jolly 或 Not jolly。",
+ en:"A sequence of n numbers is jolly if the absolute differences between successive elements are exactly the values 1 through n-1, each appearing once. Print Jolly or Not jolly.",
+ steps:[
+  {zh:"讀入整行，第一個數是 n，其餘是序列", en:"Read the whole line: the first number is n, the rest is the sequence"},
+  {zh:"算出所有相鄰兩數差的絕對值", en:"Compute the absolute difference of each adjacent pair"},
+  {zh:"把這些差值收成集合", en:"Collect those differences into a set"},
+  {zh:"比對集合是否剛好等於 1 到 n-1", en:"Check whether that set equals exactly 1 through n-1"},
+  {zh:"印出 Jolly 或 Not jolly", en:"Print Jolly or Not jolly"}],
+ code:"import sys\nfor line in sys.stdin:\n    v = list(map(int, line.split()))\n    if not v:\n        continue\n    n, a = v[0], v[1:]\n    d = {abs(a[k] - a[k + 1]) for k in range(n - 1)}\n    print('Jolly' if d == set(range(1, n)) else 'Not jolly')",
+ key:"用集合比對是關鍵簡化。集合會自動去重，所以只要大小和內容都對上，就代表每個值恰好出現一次。"},
+
+{id:"CPE22131 / UVA272", name:"TeX Quotes",
+ zh:"把文章裡的雙引號依序替換：第一個換成兩個反引號，第二個換成兩個單引號，之後交替下去。其他字元原樣輸出。",
+ en:"Replace the double quotes in the text alternately: the first becomes two backticks, the second becomes two apostrophes, and so on. All other characters are printed unchanged.",
+ steps:[
+  {zh:"準備一個開關變數，記住下一個引號該換成哪一種", en:"Keep a flag remembering which replacement comes next"},
+  {zh:"逐行讀入整篇文章", en:"Read the whole text line by line"},
+  {zh:"逐字檢查，遇到雙引號就依開關替換並翻轉開關", en:"Scan each character; on a double quote, substitute and flip the flag"},
+  {zh:"非引號的字元原樣保留", en:"Keep every other character as-is"},
+  {zh:"輸出整行", en:"Print the line"}],
+ code:"import sys\nopen_q = True\nfor line in sys.stdin:\n    out = ''\n    for ch in line.rstrip('\\n'):\n        if ch == '\"':\n            out += '``' if open_q else \"''\"\n            open_q = not open_q\n        else:\n            out += ch\n    print(out)",
+ key:"開關變數要放在迴圈「外面」。引號的配對是跨行延續的，放進迴圈裡每行重置就會錯。"},
+
+{id:"CPE10453 / UVA10783", name:"Odd Sum",
+ zh:"第一行是測資筆數。每筆給 a 和 b，把 a 到 b 之間（含兩端）所有奇數加起來輸出，格式為 Case 編號。",
+ en:"The first line gives the number of test cases. Each case gives a and b; sum all odd numbers from a to b inclusive and print it in the Case format.",
+ steps:[
+  {zh:"讀入測資筆數 t", en:"Read the number of test cases t"},
+  {zh:"用迴圈跑 t 次，每次讀入 a 和 b", en:"Loop t times, reading a and b each round"},
+  {zh:"把區間內的奇數挑出來加總", en:"Filter the odd numbers in the range and sum them"},
+  {zh:"用 Case k: 的格式輸出", en:"Print using the Case k: format"}],
+ code:"t = int(input())\nfor k in range(1, t + 1):\n    a, b = map(int, input().split())\n    s = sum(x for x in range(a, b + 1) if x % 2)\n    print(f'Case {k}: {s}')",
+ key:"三個必背零件都在這題：讀筆數的 for 迴圈、range 的 b+1、Case 格式輸出。閉著眼睛也要打得出來。"},
+
+{id:"CPE10454 / UVA10812", name:"Beat the Spread!",
+ zh:"給兩隊分數的總和 s 與差 d，求出兩隊分數。分數不能是負數，也必須是整數，否則輸出 impossible。",
+ en:"Given the sum s and the difference d of two teams' scores, find both scores. Scores cannot be negative and must be integers, otherwise print impossible.",
+ steps:[
+  {zh:"讀入測資筆數，逐筆讀入 s 和 d", en:"Read the case count, then s and d for each case"},
+  {zh:"檢查 s 減 d 是不是負數或奇數", en:"Check whether s minus d is negative or odd"},
+  {zh:"若不合法就輸出 impossible", en:"If invalid, print impossible"},
+  {zh:"合法就算出大分與小分", en:"Otherwise compute the higher and lower score"},
+  {zh:"由大到小輸出兩個分數", en:"Print the two scores, larger first"}],
+ code:"t = int(input())\nfor _ in range(t):\n    s, d = map(int, input().split())\n    if s < d or (s - d) % 2:\n        print('impossible')\n    else:\n        print((s + d) // 2, (s - d) // 2)",
+ key:"數學是國中程度，難的是「合法性檢查」。一星題很愛在這種邊界條件上埋 WA，看到題目講 cannot be negative 就一定要寫檢查。"}
+];
+
+/* ===================== 考題常見英文 ===================== */
+const E = [
+["輸入格式", [
+ ["The input contains several test cases.", "輸入含<b>多筆測資</b>——這句就代表你需要 EOF 迴圈或先讀筆數。"],
+ ["The first line of the input contains an integer T, the number of test cases.", "第一行是<b>測資筆數</b> T。標準開場：<b>t = int(input())</b>。"],
+ ["Each test case consists of a single line containing two integers.", "每筆測資是<b>一行、兩個整數</b>。"],
+ ["The input is terminated by end of file (EOF).", "輸入<b>讀到檔案結尾為止</b>，沒有結束標記。"],
+ ["Input is terminated by a line containing a single zero.", "讀到<b>只有一個 0 的那行就停</b>，而且那行<b>不要</b>處理。"],
+ ["The last test case is followed by a line containing a single 0.", "同上，0 是結束訊號不是資料。"],
+ ["separated by a single space", "以<b>單一空白</b>分隔。"],
+ ["You may assume that all input is valid.", "<b>可以假設輸入合法</b>，不用自己做防呆。"],
+ ["It is guaranteed that n is a positive integer.", "<b>保證</b> n 是正整數。看到 guaranteed 就是叫你不用檢查。"]
+]],
+["輸出格式", [
+ ["For each test case, output a single line containing ...", "<b>每筆測資輸出一行</b>。這是最常見的輸出要求。"],
+ ["Print a blank line between two consecutive test cases.", "測資<b>之間</b>要空一行——注意是「之間」，最後一筆<b>後面不能</b>多空行，這是超經典 WA 來源。"],
+ ["Output the result rounded to two decimal places.", "結果<b>四捨五入到小數兩位</b>，用 <b>f'{x:.2f}'</b>。"],
+ ["Print the answer followed by a newline.", "答案後面要有<b>換行</b>——print 本來就會加，不用特別處理。"],
+ ["Otherwise, print impossible.", "<b>否則</b>印出 impossible。大小寫要一模一樣。"],
+ ["in the format shown in the sample output", "格式<b>照範例輸出</b>。直接照抄範例，不要憑感覺。"],
+ ["Case #1:", "Case 編號格式，冒號和空白都要對。"]
+]],
+["數量與範圍", [
+ ["at most / at least", "<b>最多</b> / <b>最少</b>。"],
+ ["1 ≤ n ≤ 1000", "n 的範圍，兩端<b>都包含</b>。範圍決定你能不能暴力解。"],
+ ["not necessarily in that order", "<b>順序不一定</b>——通常暗示你要自己取 min/max，是隱藏陷阱。"],
+ ["distinct", "<b>相異的</b>，彼此不重複。"],
+ ["consecutive", "<b>連續的</b>（位置相鄰）。"],
+ ["adjacent", "<b>相鄰的</b>，格子題指上下左右。"],
+ ["non-negative integer", "<b>非負整數</b>，包含 0。"],
+ ["inclusive", "<b>含兩端</b>。寫 range 時記得 +1。"],
+ ["respectively", "<b>分別地</b>，對應前面列舉的順序。"]
+]],
+["數學名詞", [
+ ["the absolute value of", "<b>絕對值</b>，abs()。"],
+ ["the sum of", "<b>總和</b>，sum()。"],
+ ["the remainder when a is divided by b", "a <b>除以</b> b 的<b>餘數</b>，a % b。"],
+ ["divisor / multiple", "<b>因數</b> / <b>倍數</b>。"],
+ ["greatest common divisor", "<b>最大公因數</b>，math.gcd()。"],
+ ["prime number", "<b>質數</b>。"],
+ ["digit", "<b>數字的一位</b>（0~9 那個位數），不是整個數字。"],
+ ["even / odd", "<b>偶數</b> / <b>奇數</b>。"],
+ ["median", "<b>中位數</b>，排序後取中間。"],
+ ["ascending / descending order", "<b>由小到大</b> / <b>由大到小</b>。"],
+ ["binary / decimal / hexadecimal", "<b>二進位</b> / <b>十進位</b> / <b>十六進位</b>。"],
+ ["coordinate", "<b>座標</b>。"],
+ ["clockwise / counterclockwise", "<b>順時針</b> / <b>逆時針</b>。"]
+]],
+["字串與結構", [
+ ["the length of the string does not exceed 100", "字串長度<b>不超過</b> 100。"],
+ ["uppercase / lowercase letters", "<b>大寫</b> / <b>小寫</b>字母。"],
+ ["case-insensitive", "<b>不分大小寫</b>——記得先全部 .lower() 再比。"],
+ ["whitespace", "<b>空白字元</b>，含空格、tab、換行。"],
+ ["palindrome", "<b>回文</b>，正反讀相同。"],
+ ["occurrence / frequency", "<b>出現次數</b> / <b>頻率</b>，用 Counter。"],
+ ["substring", "<b>子字串</b>，連續的一段。"],
+ ["reverse the string", "把字串<b>反轉</b>，s[::-1]。"],
+ ["swap", "<b>交換</b>兩個值。"],
+ ["grid / row / column", "<b>格狀圖</b> / <b>列</b> / <b>行</b>。"],
+ ["sequence", "<b>序列</b>，有順序的一串資料。"]
+]]
+];
+
+/* ===================== 官方一顆星選集 49 題 ===================== */
+const L49 = [
+["基本題型",[["Vito's family","CPE10406 / UVA10041"],["Hashmat the brave warrior","CPE10407 / UVA10055"],["Primary Arithmetic","CPE10404 / UVA10035"],["The 3n + 1 problem","CPE10400 / UVA100"],["You can say 11","CPE10460 / UVA10929"],["Bangla Numbers","CPE10414 / UVA10101"],["List of Conquests","CPE21924 / UVA10420"]]],
+["字元與字串",[["What's Cryptanalysis?","CPE10402 / UVA10008"],["Decode the Mad man","CPE10425 / UVA10222"],["Summing Digits","CPE10473 / UVA11332"],["Common Permutation","CPE10567 / UVA10252"],["Rotating Sentences","CPE21914 / UVA490"],["TeX Quotes","CPE22131 / UVA272"]]],
+["數學計算",[["Doom's Day Algorithm","CPE22801 / UVA12019"],["Jolly Jumpers","CPE10405 / UVA10038"],["What is the Probability!!","CPE10408 / UVA10056"],["The Hotel with Infinite Rooms","CPE10417 / UVA10170"],["498'","CPE10431 / UVA10268"],["Odd Sum","CPE10453 / UVA10783"],["Beat the Spread!","CPE10454 / UVA10812"],["Symmetric Matrix","CPE10478 / UVA11349"],["Square Numbers","CPE10480 / UVA11461"],["B2-Sequence","CPE23621 / UVA11063"],["Back to High School Physics","CPE10411 / UVA10071"]]],
+["進位制轉換",[["An Easy Problem!","CPE10413 / UVA10093"],["Fibonaccimal Base","CPE10401 / UVA948"],["Funny Encryption Method","CPE10403 / UVA10019"],["Parity","CPE10461 / UVA10931"],["Cheapest Base","CPE10466 / UVA11005"]]],
+["質數、因數與倍數",[["Hartals","CPE10517 / UVA10050"],["All You Need Is Love!","CPE10421 / UVA10193"],["Divide, But Not Quite Conquer!","CPE10419 / UVA10190"],["Simply Emirp","CPE10428 / UVA10235"],["2 the 9s","CPE10458 / UVA10922"],["GCD","CPE11076 / UVA11417"]]],
+["幾何與座標",[["Largest Square","CPE10456 / UVA10908"],["Satellites","CPE10424 / UVA10221"],["Can You Solve It?","CPE10447 / UVA10642"],["Fourth Point!!","CPE10566 / UVA10242"]]],
+["排序與中位數",[["A mid-summer night's dream","CPE10409 / UVA10057"],["Tell me the frequencies!","CPE10410 / UVA10062"],["Train Swapping","CPE22811 / UVA299"],["Hardwood Species","CPE10426 / UVA10226"]]],
+["模擬",[["Minesweeper","CPE10418 / UVA10189"],["Die Game","CPE11019 / UVA10409"],["Eb Alto Saxophone Player","CPE11020 / UVA10415"],["Mutant Flatworld Explorers","CPE23641 / UVA118"],["Cola","CPE11067 / UVA11150"]]],
+["其他",[["Sort! Sort!! and Sort!!!","CPE11069 / UVA11321"]]]
+];
+
+/* ===================== 儲存（localStorage → window.storage → 記憶體） ===================== */
+const KEY = 'cpe-trainer-v2';
+let MEM = null;
+
+function lsGet(){ try{ const v = localStorage.getItem(KEY); return v ? JSON.parse(v) : null; }catch(e){ return null; } }
+function lsSet(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); return true; }catch(e){ return false; } }
+
+async function loadState(){
+  const a = lsGet();
+  if(a) return a;
+  try{ const r = await window.storage.get(KEY); if(r) return JSON.parse(r.value); }catch(e){}
+  return MEM;
+}
+async function saveState(o){
+  MEM = o;
+  lsSet(o);
+  try{ await window.storage.set(KEY, JSON.stringify(o)); }catch(e){}
+}
+
+let S = {lang:'both', streak:0, ac:0, today:0, todayDate:'', lastDone:'', stat:{}, solved:{}};
+const todayStr = () => new Date().toLocaleDateString('sv');
+const yestStr  = () => new Date(Date.now() - 86400000).toLocaleDateString('sv');
+
+/* ===================== 畫面共用 ===================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function paint(){
+  $('s-streak').textContent = S.streak;
+  $('s-ac').textContent = S.ac;
+  const pips = $('pips');
+  if(pips.children.length !== 10){
+    pips.innerHTML = '';
+    for(let i=0;i<10;i++){ const d=document.createElement('div'); d.className='pip'; pips.appendChild(d); }
+  }
+  [...pips.children].forEach((p,i)=> p.classList.toggle('on', i < S.today));
+}
+
+const COLORS = ['#E23B4E','#F2B01E','#12A3B4','#6A4CD6','#17A05A'];
+function balloon(n=1){
+  const sky = $('sky');
+  for(let k=0;k<n;k++){
+    const el = document.createElement('div');
+    el.className = 'balloon';
+    el.style.left = (12 + Math.random()*72) + '%';
+    el.style.animationDelay = (k*0.13) + 's';
+    const c = COLORS[Math.floor(Math.random()*COLORS.length)];
+    el.innerHTML = '<svg viewBox="0 0 34 48" width="34" height="48">'
+      + '<ellipse cx="17" cy="17" rx="14" ry="17" fill="'+c+'"/>'
+      + '<ellipse cx="12" cy="11" rx="4" ry="6" fill="#fff" opacity=".33"/>'
+      + '<path d="M17 34 l-3 4 h6 z" fill="'+c+'"/>'
+      + '<path d="M17 38 q5 5 0 10" stroke="#0E1730" stroke-width="1.1" fill="none" opacity=".45"/></svg>';
+    sky.appendChild(el);
+    setTimeout(()=> el.remove(), 2600);
+  }
+}
+
+/* ===================== 語言 ===================== */
+function setLang(l){
+  S.lang = l;
+  document.querySelectorAll('#lang button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
+  renderDrillText(); renderStepsText();
+  saveState(S);
+}
+document.querySelectorAll('#lang button').forEach(b => b.onclick = () => setLang(b.dataset.l));
+
+/* ===================== 語法速打 ===================== */
+const norm  = s => s.replace(/[\u201C\u201D]/g,'"').replace(/[\u2018\u2019]/g,"'").replace(/"/g,"'").replace(/\s+/g,' ').trim();
+const tight = s => norm(s).replace(/\s/g,'');
+
+let cur = 0, phase = 'answer', hinted = false;
+
+function pickDrill(){
+  const w = D.map((_,i)=>{
+    const st = S.stat[i] || {ok:0,bad:0};
+    return Math.max(0.2, 1 + st.bad*4 + (st.ok===0 ? 2.5 : 0) - Math.min(st.ok,4)*0.35);
+  });
+  const tot = w.reduce((a,b)=>a+b,0);
+  let r = Math.random()*tot;
+  for(let i=0;i<D.length;i++){ r -= w[i]; if(r<=0) return i; }
+  return 0;
+}
+
+function renderDrillText(){
+  const it = D[cur], cat = CATS[it.c];
+  $('d-dot').style.background = cat.c;
+  $('d-cat').textContent = S.lang === 'en' ? cat.en : cat.zh;
+  const zh = $('d-zh'), en = $('d-en');
+  if(S.lang === 'zh'){
+    zh.textContent = it.zh; zh.classList.remove('hide');
+    en.classList.add('hide');
+  }else if(S.lang === 'en'){
+    zh.classList.add('hide');
+    en.textContent = it.en; en.className = 'ask-en solo';
+  }else{
+    zh.textContent = it.zh; zh.classList.remove('hide');
+    en.textContent = it.en; en.className = 'ask-en';
+  }
+  $('d-sub').innerHTML = it.hint ? "假設已經 <code class='i'>" + esc(it.hint) + "</code>" : '';
+  $('d-sub').style.display = it.hint ? 'block' : 'none';
+}
+
+function nextDrill(){
+  cur = pickDrill(); phase = 'answer'; hinted = false;
+  renderDrillText();
+  const inp = $('d-in');
+  inp.value = ''; inp.disabled = false; inp.placeholder = '在這裡打出 Python';
+  $('d-vd').className = 'verdict'; $('d-vd').innerHTML = '';
+  $('d-go').textContent = '送出評判';
+  $('d-go').classList.remove('hide');
+  $('d-hint').classList.remove('hide');
+  $('d-next').classList.add('hide');
+  if(window.innerWidth > 700) inp.focus();
+}
+
+function whyBlock(it){
+  return "<div class='why'><h4>為什麼是這樣寫</h4>" + it.w.map(p => "<p>" + p + "</p>").join('') + "</div>";
+}
+
+function creditAC(){
+  S.ac++; S.today++;
+  if(S.today >= 10 && S.lastDone !== S.todayDate){
+    S.streak = (S.lastDone === yestStr()) ? S.streak + 1 : 1;
+    S.lastDone = S.todayDate;
+  }
+}
+
+function submit(){
+  const it = D[cur];
+  const raw = $('d-in').value;
+  if(!raw.trim()) return;
+
+  if(phase === 'retype'){
+    if(it.a.some(a => tight(a) === tight(raw))){
+      phase = 'done';
+      $('d-in').disabled = true;
+      $('d-vd').insertAdjacentHTML('beforeend',
+        "<div class='note' style='color:var(--green);font-weight:600'>打對了。這題會再排回來遇到你。</div>");
+      $('d-go').classList.add('hide');
+      $('d-next').classList.remove('hide');
+      balloon(1);
+    }else{
+      const t = $('d-in');
+      t.style.borderColor = 'var(--red)';
+      setTimeout(()=> t.style.borderColor = '', 400);
+    }
+    return;
+  }
+  if(phase !== 'answer') return;
+
+  const exact = it.a.some(a => norm(a) === norm(raw));
+  const loose = it.a.some(a => tight(a) === tight(raw));
+  const st = S.stat[cur] || {ok:0,bad:0};
+  const vd = $('d-vd');
+
+  if(exact || loose){
+    st.ok++; S.stat[cur] = st;
+    if(!hinted) creditAC();
+    let extra = '';
+    if(!exact) extra += "<div class='note'>寫法可以，但空白排版跟慣例不同。標準寫法：<code class='i'>" + esc(it.a[0]) + "</code></div>";
+    if(hinted) extra += "<div class='note'>用了提示，這題不計入今日進度。</div>";
+    vd.innerHTML = "<span class='stamp ac'>Accepted</span>" + extra + whyBlock(it);
+    phase = 'done';
+    $('d-in').disabled = true;
+    $('d-go').classList.add('hide');
+    $('d-hint').classList.add('hide');
+    $('d-next').classList.remove('hide');
+    balloon(hinted ? 1 : 2);
+  }else{
+    st.bad++; S.stat[cur] = st;
+    const alts = it.a.slice(1).map(a => "<span class='alt'># 也可以：" + esc(a) + "</span>").join('\n');
+    vd.innerHTML = "<span class='stamp wa'>Wrong Answer</span>"
+      + "<div class='note'>你寫的：<code class='i'>" + esc(raw.trim()) + "</code></div>"
+      + "<pre class='ans'>" + esc(it.a[0]) + (alts ? '\n' + alts : '') + "</pre>"
+      + whyBlock(it);
+    phase = 'retype';
+    const inp = $('d-in');
+    inp.value = ''; inp.disabled = false;
+    inp.placeholder = '看懂了，照著打一次';
+    $('d-go').textContent = '再送出';
+    $('d-hint').classList.add('hide');
+    if(window.innerWidth > 700) inp.focus();
+  }
+  vd.classList.add('show');
+  paint(); saveState(S);
+}
+
+$('d-go').onclick = submit;
+$('d-next').onclick = nextDrill;
+$('d-hint').onclick = () => {
+  if(phase !== 'answer') return;
+  hinted = true;
+  const a = D[cur].a[0];
+  $('d-in').value = a.slice(0, Math.max(3, Math.ceil(a.length * 0.28)));
+  $('d-in').focus();
+};
+$('d-in').addEventListener('keydown', e => {
+  if(e.key === 'Enter'){ e.preventDefault(); submit(); }
+});
+
+/* ===================== 題型拆解 ===================== */
+let pIdx = 0, pAt = 0;
+
+function renderStepsText(){
+  const p = P[pIdx];
+  $('p-id').textContent = p.id;
+  $('p-name').textContent = p.name;
+  const zh = $('p-desc'), en = $('p-desc-en');
+  zh.style.display = (S.lang === 'en') ? 'none' : 'block';
+  en.style.display = (S.lang === 'zh') ? 'none' : 'block';
+  zh.textContent = p.zh; en.textContent = p.en;
+  document.querySelectorAll('#p-chips .chip').forEach(b => {
+    const st = p.steps[+b.dataset.i];
+    b.querySelector('.t').textContent = (S.lang === 'en') ? st.en : st.zh;
+  });
+}
+
+function showSteps(advance){
+  if(advance) pIdx = (pIdx + 1) % P.length;
+  const p = P[pIdx];
+  pAt = 0;
+  $('p-vd').className = 'verdict'; $('p-vd').innerHTML = '';
+  const box = $('p-chips');
+  box.innerHTML = '';
+  p.steps.map((s,i) => i).sort(() => Math.random() - 0.5).forEach(i => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.dataset.i = i;
+    b.innerHTML = "<span class='n'>·</span><span class='t'></span>";
+    b.onclick = () => {
+      if(b.classList.contains('done')) return;
+      if(i === pAt){
+        b.classList.add('done');
+        b.querySelector('.n').textContent = String(pAt + 1).padStart(2,'0');
+        pAt++;
+        if(pAt === p.steps.length){
+          const vd = $('p-vd');
+          vd.innerHTML = "<span class='stamp ac'>順序正確</span>"
+            + "<pre class='ans'>" + esc(p.code) + "</pre>"
+            + "<div class='why'><h4>這題真正的考點</h4><p>" + p.key + "</p></div>";
+          vd.classList.add('show');
+          balloon(3);
+        }
+      }else{
+        b.classList.add('bad');
+        setTimeout(() => b.classList.remove('bad'), 320);
+      }
+    };
+    box.appendChild(b);
+  });
+  renderStepsText();
+}
+$('p-next').onclick = () => showSteps(true);
+
+/* ===================== 英文題意 ===================== */
+function showEng(){
+  const body = $('e-body');
+  if(body.children.length) return;
+  E.forEach(([cat, rows]) => {
+    const h = document.createElement('div');
+    h.className = 'pcat'; h.textContent = cat;
+    body.appendChild(h);
+    rows.forEach(([en, zh]) => {
+      const d = document.createElement('div');
+      d.className = 'ph';
+      d.innerHTML = "<div class='en'>" + esc(en) + "</div><div class='zh'>" + zh + "</div>";
+      d.onclick = () => d.classList.toggle('open');
+      body.appendChild(d);
+    });
+  });
+}
+
+/* ===================== 49 題 ===================== */
+function showList(){
+  const body = $('l-body');
+  body.innerHTML = '';
+  let done = 0, total = 0;
+  L49.forEach(([cat, items]) => {
+    const h = document.createElement('div');
+    h.className = 'pcat'; h.textContent = cat;
+    body.appendChild(h);
+    items.forEach(([nm, id]) => {
+      total++;
+      const on = !!S.solved[id];
+      if(on) done++;
+      const d = document.createElement('div');
+      d.className = 'item' + (on ? ' on' : '');
+      d.innerHTML = "<div class='box'></div><div><div class='nm'>" + esc(nm) + "</div><span class='id'>" + id + "</span></div>";
+      d.onclick = () => { S.solved[id] = !S.solved[id]; saveState(S); showList(); };
+      body.appendChild(d);
+    });
+  });
+  $('l-count').textContent = done + ' / ' + total;
+}
+
+$('bk-out').onclick = () => {
+  $('bk').value = JSON.stringify(S);
+  $('bk').select();
+  $('bk-msg').textContent = '已產生。複製起來存到別的地方。';
+};
+$('bk-in').onclick = () => {
+  try{
+    const o = JSON.parse($('bk').value);
+    if(typeof o !== 'object' || !('stat' in o)) throw 0;
+    S = Object.assign(S, o);
+    saveState(S); paint(); showList();
+    $('bk-msg').textContent = '還原完成。';
+  }catch(e){
+    $('bk-msg').textContent = '這串資料看不懂，請確認整段都貼進來了。';
+  }
+};
+
+/* ===================== 分頁 ===================== */
+document.querySelectorAll('.tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === t));
+    ['drill','steps','eng','list'].forEach(v => $('v-'+v).classList.toggle('hide', v !== t.dataset.v));
+    if(t.dataset.v === 'list') showList();
+    if(t.dataset.v === 'eng') showEng();
+  };
+});
+
+/* ===================== 啟動 ===================== */
+(async function boot(){
+  const saved = await loadState();
+  if(saved) S = Object.assign(S, saved);
+  const t = todayStr();
+  if(S.todayDate !== t){ S.today = 0; S.todayDate = t; }
+  if(S.lastDone !== t && S.lastDone !== yestStr()) S.streak = 0;
+  setLang(S.lang || 'both');
+  paint();
+  nextDrill();
+  showSteps(false);
+  saveState(S);
+})();
+
+</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
