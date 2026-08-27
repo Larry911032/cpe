@@ -1,7 +1,7 @@
 {
   "name": "CPE 一星訓練場",
   "short_name": "CPE 訓練場",
-  "description": "CPE 大學程式能力檢定 一顆星選集 Python 練習",
+  "description": "CPE 大學程式能力檢定 一顆星選集 練習（Python / C / C++ / Java）",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

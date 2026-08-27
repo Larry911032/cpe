@@ -27,11 +27,12 @@
 
   /* board */
   .board{position:sticky;top:0;z-index:20;background:var(--ground);padding:calc(12px + env(safe-area-inset-top)) 0 9px;border-bottom:1px solid var(--line);margin-bottom:16px}
-  .board-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .board-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .mark{font-family:var(--mono);font-size:12.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
   .mark b{color:var(--ink);font-weight:700}
   .lang{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--surface);flex:none}
-  .lang button{border:0;background:transparent;font-family:var(--mono);font-size:11.5px;padding:5px 9px;color:var(--muted);cursor:pointer;border-right:1px solid var(--line)}
+  .lang button{border:0;background:transparent;font-family:var(--mono);font-size:11.5px;padding:5px 8px;color:var(--muted);cursor:pointer;border-right:1px solid var(--line);white-space:nowrap}
+  #clang button{font-weight:600}
   .lang button:last-child{border-right:0}
   .lang button.on{background:var(--ink);color:#fff}
   .board-bot{display:flex;align-items:center;gap:9px;margin-top:9px}
@@ -135,10 +136,15 @@
 
   <div class="board">
     <div class="board-top">
-      <div class="mark"><b>CPE</b> 一星訓練場</div>
+      <div class="lang" id="clang">
+        <button data-c="py" class="on">Py</button>
+        <button data-c="c">C</button>
+        <button data-c="cpp">C++</button>
+        <button data-c="java">Java</button>
+      </div>
       <div class="lang" id="lang">
-        <button data-l="zh" class="on">中</button>
-        <button data-l="both">雙語</button>
+        <button data-l="zh">中</button>
+        <button data-l="both" class="on">雙語</button>
         <button data-l="en">EN</button>
       </div>
     </div>
@@ -214,6 +220,544 @@
 
 </div>
 <script>
+/* ===================== C ===================== */
+const D_C = [
+{c:"io", zh:"讀入一個整數，存進已宣告的變數 n", en:"Read one integer into the already-declared variable n.",
+ a:["scanf(\"%d\", &n);"],
+ w:["<span class='trap'>那個 &amp; 絕對不能忘：</span>scanf 需要「變數的位址」才能把值寫進去，少了它就是 segmentation fault。這是 C 新手第一名的錯誤。",
+    "格式字元要對應型別：<code class='i'>%d</code> 整數、<code class='i'>%lld</code> long long、<code class='i'>%lf</code> double、<code class='i'>%s</code> 字串。"]},
+
+{c:"io", zh:"一行讀入兩個整數到 a 和 b", en:"Read two integers on one line into a and b.",
+ a:["scanf(\"%d %d\", &a, &b);"],
+ w:["格式字串裡放幾個 %d，後面就要給幾個位址，順序一一對應。",
+    "scanf 會自動跳過空白和換行，所以 <code class='i'>\"%d %d\"</code> 和 <code class='i'>\"%d%d\"</code> 效果一樣，資料換行分開也照樣讀得到。"]},
+
+{c:"io", zh:"一直讀整數到檔案結尾，寫出那行 while", en:"Loop reading integers until end of file.",
+ a:["while (scanf(\"%d\", &n) != EOF) {","while (scanf(\"%d\", &n) == 1) {"],
+ w:["scanf 會回傳「成功讀到幾個值」，沒東西可讀時回傳 EOF（也就是 -1）。這就是 C 的 EOF 迴圈寫法。",
+    "讀兩個數就寫 <code class='i'>while (scanf(\"%d %d\", &a, &b) == 2)</code>，判斷讀到的個數比較嚴謹。"]},
+
+{c:"io", zh:"讀入一整行（含空白）到字元陣列 s", en:"Read a whole line including spaces into the char array s.",
+ a:["fgets(s, sizeof(s), stdin);"],
+ w:["<span class='trap'>scanf(\"%s\") 遇到空白就停</span>，所以有空白的整行一定要用 fgets。",
+    "fgets 會把結尾的換行也一起讀進來，要清掉：<code class='i'>s[strcspn(s, \"\\n\")] = 0;</code>"]},
+
+{c:"io", zh:"印出整數 n 並換行", en:"Print the integer n followed by a newline.",
+ a:["printf(\"%d\\n\", n);"],
+ w:["C 不會自動換行，<code class='i'>\\n</code> 一定要自己加，忘了就整串黏在一起被判 WA。",
+    "printf 的格式字元跟 scanf 一樣，但這裡<b>不用</b>加 &amp;——輸出只需要值，不需要位址。"]},
+
+{c:"io", zh:"印出 Case 1: 42 這種格式（變數 k 和 ans）", en:"Print in the format Case 1: 42 using k and ans.",
+ a:["printf(\"Case %d: %d\\n\", k, ans);"],
+ w:["格式字串裡的固定文字原樣輸出，% 開頭的位置才被替換。冒號後面那個空白是題目要求的，不能省。",
+    "UVa 極常見的輸出格式，打到反射為止。"]},
+
+{c:"io", zh:"印出浮點數 x，固定小數兩位", en:"Print the floating-point x with exactly two decimals.",
+ a:["printf(\"%.2f\\n\", x);"],
+ w:["<code class='i'>%.2f</code> 的點後面數字就是小數位數，會自動四捨五入並補零。",
+    "<span class='trap'>型別要對：</span>x 必須是 float 或 double，拿整數餵給 %f 會印出垃圾值。"]},
+
+{c:"io", zh:"印出 long long 型別的變數 x", en:"Print the long long variable x.",
+ a:["printf(\"%lld\\n\", x);"],
+ w:["long long 用 %lld，用成 %d 會印錯——這是大數題最常見的隱形 bug，編譯不會擋你。",
+    "unsigned long long 是 <code class='i'>%llu</code>。"]},
+
+{c:"io", zh:"宣告一個長度 105 的字元陣列 s", en:"Declare a char array s of length 105.",
+ a:["char s[105];"],
+ w:["C 的字串就是字元陣列，結尾要放 <code class='i'>'\\0'</code>，所以陣列長度要比題目說的最大長度<b>多 1</b>。",
+    "習慣上開比題目大一點（例如題目說 100 就開 105），避免邊界剛好爆掉。"]},
+
+{c:"io", zh:"讀入一個不含空白的字串到 s", en:"Read a whitespace-free string into s.",
+ a:["scanf(\"%s\", s);"],
+ w:["<span class='trap'>唯一不用加 &amp; 的情況：</span>陣列名稱本身就是位址，寫 <code class='i'>&amp;s</code> 反而型別不對。",
+    "遇到空白、tab、換行就停，所以只能讀單字。"]},
+
+{c:"math", zh:"a 除以 b 的整數商（運算式）", en:"The integer quotient of a divided by b.",
+ a:["a / b"],
+ w:["C 的兩個 int 相除<b>本來就是整數除法</b>，7 / 2 是 3，小數直接砍掉。這跟 Python 3 相反。",
+    "<span class='trap'>要小數就得轉型：</span><code class='i'>(double)a / b</code>，只轉一邊就夠了。"]},
+
+{c:"math", zh:"a 除以 b 的餘數", en:"The remainder of a divided by b.",
+ a:["a % b"],
+ w:["<code class='i'>%</code> 只能用在整數，浮點數要用 math.h 的 fmod。",
+    "<span class='trap'>負數行為跟 Python 不同：</span>C 的 <code class='i'>-7 % 3</code> 是 -1，不是 2。做循環運算時要自己補正。"]},
+
+{c:"math", zh:"整數 x 的絕對值", en:"The absolute value of the integer x.",
+ a:["abs(x)"],
+ w:["需要 <code class='i'>#include &lt;stdlib.h&gt;</code>。",
+    "long long 要用 <code class='i'>llabs()</code>，浮點數用 math.h 的 <code class='i'>fabs()</code>。用錯會被截斷。"]},
+
+{c:"math", zh:"n 的平方根", en:"The square root of n.",
+ a:["sqrt(n)"],
+ w:["需要 <code class='i'>#include &lt;math.h&gt;</code>，回傳 double。",
+    "<span class='trap'>判斷完全平方數別直接比浮點數：</span>先 <code class='i'>int r = (int)sqrt(n);</code> 再檢查 <code class='i'>r * r == n</code>，避免誤差。"]},
+
+{c:"math", zh:"宣告一個 long long 變數 x", en:"Declare a long long variable x.",
+ a:["long long x;"],
+ w:["int 大約只到 21 億。題目數字超過就要用 long long（約 9.2 × 10^18）。",
+    "<span class='trap'>Python 沒有這個問題，C 有。</span>看到題目說數字很大，先換 long long 再說。"]},
+
+{c:"math", zh:"取 a 和 b 之中比較大的（用三元運算子）", en:"Get the larger of a and b using the ternary operator.",
+ a:["a > b ? a : b"],
+ w:["C 標準函式庫<b>沒有</b> max/min（那是 C++ 才有），要自己寫三元運算子或 巨集。",
+    "讀法是「條件 ? 成立時的值 : 不成立時的值」。"]},
+
+{c:"str", zh:"求字串 s 的長度", en:"Get the length of the string s.",
+ a:["strlen(s)"],
+ w:["需要 <code class='i'>#include &lt;string.h&gt;</code>。它是從頭數到 <code class='i'>'\\0'</code> 為止。",
+    "<span class='trap'>別寫在迴圈條件裡：</span><code class='i'>for (i = 0; i &lt; strlen(s); i++)</code> 每一圈都重數一次，長字串會慢到 TLE。先存起來。"]},
+
+{c:"str", zh:"判斷字串 a 和 b 內容是否相同", en:"Test whether strings a and b are equal.",
+ a:["strcmp(a, b) == 0"],
+ w:["<span class='trap'>不能用 == 比字串：</span>那是在比兩個位址，永遠不會相等。",
+    "strcmp 相同回傳 0、a 較小回傳負數、較大回傳正數，所以也能拿來當排序的比較依據。"]},
+
+{c:"str", zh:"把字串 src 複製到 dst", en:"Copy the string src into dst.",
+ a:["strcpy(dst, src);"],
+ w:["參數順序是「目的地在前、來源在後」，跟數學的賦值方向一樣，容易寫反。",
+    "dst 的空間要夠大，不然會蓋到別的記憶體。"]},
+
+{c:"str", zh:"判斷字元 ch 是不是數字", en:"Test whether the character ch is a digit.",
+ a:["isdigit(ch)"],
+ w:["需要 <code class='i'>#include &lt;ctype.h&gt;</code>。同家族有 isalpha、isalnum、isspace、isupper。",
+    "也可以自己寫 <code class='i'>ch &gt;= '0' &amp;&amp; ch &lt;= '9'</code>，效果一樣。"]},
+
+{c:"str", zh:"把字元 ch 轉成大寫", en:"Convert the character ch to uppercase.",
+ a:["toupper(ch)"],
+ w:["ctype.h 提供，回傳的是 int，指派回 char 沒問題。小寫是 tolower。",
+    "它只轉字母，其他字元原樣回傳，所以不用先判斷。"]},
+
+{c:"str", zh:"逐字走訪字串 s，寫出那行 for", en:"Write the for line that walks through every character of s.",
+ a:["for (int i = 0; s[i] != '\\0'; i++) {","for (int i = 0; s[i]; i++) {"],
+ w:["C 的字串沒有長度欄位，靠結尾的 <code class='i'>'\\0'</code> 判斷結束。",
+    "<code class='i'>s[i]</code> 本身在條件式裡就夠了，因為 '\\0' 的值是 0 就是 false，寫法更短。"]},
+
+{c:"str", zh:"把字串 s 轉成整數", en:"Convert the string s into an integer.",
+ a:["atoi(s)"],
+ w:["stdlib.h 提供。long long 用 <code class='i'>atoll()</code>，浮點數用 <code class='i'>atof()</code>。",
+    "轉不動時回傳 0，不會報錯，所以不能用它判斷輸入合不合法。"]},
+
+{c:"sort", zh:"用 qsort 把 int 陣列 a 的前 n 個排序", en:"Sort the first n elements of the int array a with qsort.",
+ a:["qsort(a, n, sizeof(int), cmp);"],
+ w:["四個參數依序是：陣列、元素個數、每個元素幾個 byte、比較函式的名字。",
+    "<span class='trap'>比較函式只寫名字，不加括號。</span>寫成 cmp() 是呼叫它，不是傳它。"]},
+
+{c:"sort", zh:"寫出 qsort 比較函式的函式簽名（函式名 cmp）", en:"Write the signature of the qsort comparison function named cmp.",
+ a:["int cmp(const void *x, const void *y) {"],
+ w:["qsort 不知道你在排什麼型別，所以參數一律是 <code class='i'>const void *</code>，要在函式裡自己轉型。",
+    "這行沒得商量，背起來就對了。"]},
+
+{c:"sort", zh:"在比較函式裡回傳「由小到大」的結果（參數是 x, y）", en:"Return the ascending-order result inside the comparison function.",
+ a:["return *(int*)x - *(int*)y;"],
+ w:["先把 void* 轉成 int*，再用 * 取值，最後相減。負數代表 x 排前面。",
+    "<span class='trap'>相減在數字很大時會溢位</span>，保險寫法是 <code class='i'>return *(int*)x &gt; *(int*)y ? 1 : -1;</code>。由大到小就把 x 和 y 對調。"]},
+
+{c:"sim", zh:"宣告 3 列 4 行的二維整數陣列 g，全部初始化為 0", en:"Declare a 3-by-4 int array g initialised to zero.",
+ a:["int g[3][4] = {0};"],
+ w:["<code class='i'>= {0}</code> 會把整個陣列（不只第一格）都填 0，這是 C 的規則。",
+    "<span class='trap'>不寫 = {0} 的話裡面是垃圾值</span>，不是 0。格子題一定要初始化。"]},
+
+{c:"sim", zh:"把陣列 a 全部歸零（用 memset）", en:"Zero out the whole array a using memset.",
+ a:["memset(a, 0, sizeof(a));"],
+ w:["string.h 提供。第三個參數是「總共幾個 byte」，用 sizeof(a) 最保險。",
+    "<span class='trap'>memset 是逐 byte 填</span>，所以只有填 0 或 -1 才正確；想填 1 得用迴圈。"]},
+
+{c:"sim", zh:"重複執行 t 次的迴圈，寫出那一行", en:"Write the loop line that repeats t times.",
+ a:["for (int i = 0; i < t; i++) {"],
+ w:["C 的三段式 for：初始化、條件、遞增。用 <code class='i'>&lt;</code> 而不是 <code class='i'>&lt;=</code>，跑 t 次剛好。",
+    "要當 Case 編號的話從 1 開始：<code class='i'>for (int k = 1; k &lt;= t; k++)</code>。"]},
+
+{c:"sim", zh:"交換整數 a 和 b 的值（含暫存變數宣告）", en:"Swap the integers a and b, declaring a temporary.",
+ a:["int t = a; a = b; b = t;"],
+ w:["<span class='trap'>C 沒有 Python 的 a, b = b, a</span>，一定要暫存變數，這是最容易忘的地方之一。",
+    "直接寫 a = b; b = a; 會讓兩個都變成 b 的值。"]},
+
+{c:"sim", zh:"判斷 (r, c) 有沒有超出 n 列 m 行的邊界（超出為真）", en:"Test whether (r, c) is outside an n-by-m grid.",
+ a:["r < 0 || r >= n || c < 0 || c >= m"],
+ w:["四個方向都要檢查。<code class='i'>||</code> 是「或」，任何一個成立就算超出。",
+    "<span class='trap'>C 比 Python 更危險：</span>陣列越界不會報錯，會直接讀寫到別的記憶體，錯得無聲無息還可能過了範例測資。"]},
+
+{c:"sim", zh:"寫出 main 函式的開頭那一行", en:"Write the opening line of the main function.",
+ a:["int main() {","int main(void) {"],
+ w:["回傳型別是 int，結尾習慣加 <code class='i'>return 0;</code> 表示正常結束。",
+    "有些 judge 對 <code class='i'>void main()</code> 會給 CE，養成寫 int main 的習慣。"]},
+
+{c:"prime", zh:"從 2 試除到根號 n，寫出那行 for（不用 sqrt）", en:"Write the trial-division for loop up to the square root of n, without sqrt.",
+ a:["for (int i = 2; i * i <= n; i++) {"],
+ w:["用 <code class='i'>i * i &lt;= n</code> 取代 sqrt，全程整數運算，沒有浮點誤差，也不用 include math.h。",
+    "這是 C/C++ 圈的標準寫法，比呼叫 sqrt 更快也更安全。"]},
+
+{c:"prime", zh:"判斷 n 是偶數的條件式", en:"The condition testing whether n is even.",
+ a:["n % 2 == 0"],
+ w:["C 沒有布林型別（C99 之後才有 stdbool.h），條件式的結果就是 0 或 1。",
+    "<code class='i'>if (n % 2)</code> 也可以，非 0 就是真，意思是「奇數」。"]}
+];
+
+/* ===================== C++ ===================== */
+const D_CPP = [
+{c:"io", zh:"讀入一個整數到 n", en:"Read one integer into n.",
+ a:["cin >> n;"],
+ w:["cin 會自動判斷型別，不需要 %d 這種格式字元，也不用 &amp;——這是比 C 好用的地方。",
+    "會自動跳過空白和換行，所以連續 <code class='i'>cin &gt;&gt; a &gt;&gt; b;</code> 不管資料怎麼排都讀得到。"]},
+
+{c:"io", zh:"一次讀入兩個整數到 a 和 b", en:"Read two integers into a and b at once.",
+ a:["cin >> a >> b;"],
+ w:["<code class='i'>&gt;&gt;</code> 可以一直串下去，順序就是讀取順序。",
+    "箭頭方向記法：資料從 cin「流向」變數。輸出時方向相反。"]},
+
+{c:"io", zh:"一直讀整數到檔案結尾，寫出那行 while", en:"Loop reading integers until end of file.",
+ a:["while (cin >> n) {"],
+ w:["<code class='i'>cin &gt;&gt; n</code> 本身可以當條件用，讀失敗（含 EOF）時就是 false。",
+    "比 C 的 scanf != EOF 乾淨得多，這是 C++ 解 UVa 題的標準開場。"]},
+
+{c:"io", zh:"讀入一整行（含空白）到 string s", en:"Read a whole line including spaces into the string s.",
+ a:["getline(cin, s);"],
+ w:["<code class='i'>cin &gt;&gt; s</code> 遇空白就停，整行要用 getline。",
+    "<span class='trap'>經典坑：</span>先用 <code class='i'>cin &gt;&gt; n</code> 再 getline，會先讀到殘留的換行拿到空字串。中間要補一個 <code class='i'>cin.ignore();</code>"]},
+
+{c:"io", zh:"輸出 n 並換行", en:"Print n followed by a newline.",
+ a:["cout << n << \"\\n\";","cout << n << endl;"],
+ w:["<code class='i'>\"\\n\"</code> 和 <code class='i'>endl</code> 都能換行，但 endl 會強制清空緩衝區。",
+    "<span class='trap'>大量輸出時 endl 會慢很多</span>，可能是 TLE 的原因。習慣用 \"\\n\"。"]},
+
+{c:"io", zh:"輸出 Case 1: 42 這種格式（變數 k 和 ans）", en:"Print in the format Case 1: 42 using k and ans.",
+ a:["cout << \"Case \" << k << \": \" << ans << \"\\n\";"],
+ w:["固定文字用雙引號包住，跟變數交錯串接。注意 \"Case \" 尾巴和 \": \" 都各有一個空白。",
+    "覺得囉嗦的話，C++ 也可以直接用 <code class='i'>printf</code>，兩種混用完全合法。"]},
+
+{c:"io", zh:"設定輸出固定小數兩位（寫在 cout 上的那一段）", en:"Set the output to a fixed two decimal places.",
+ a:["cout << fixed << setprecision(2);"],
+ w:["需要 <code class='i'>#include &lt;iomanip&gt;</code>。fixed 和 setprecision 要一起用才是「小數兩位」。",
+    "只寫 setprecision(2) 是「總共兩位有效數字」，意思完全不同，這裡很多人踩雷。設定一次之後就一直有效。"]},
+
+{c:"io", zh:"寫出關閉 cin/cout 同步、加速輸入輸出的那一行", en:"Write the line that unsyncs C++ streams from C stdio for speed.",
+ a:["ios::sync_with_stdio(false);"],
+ w:["cin/cout 預設會跟 C 的 stdio 同步，很慢。關掉之後速度接近 scanf/printf。",
+    "通常再配一行 <code class='i'>cin.tie(0);</code>。<span class='trap'>關掉後就不要再混用 scanf/printf</span>，順序會亂。"]},
+
+{c:"vec", zh:"宣告一個裝 int 的 vector，名字叫 v", en:"Declare a vector of ints called v.",
+ a:["vector<int> v;"],
+ w:["需要 <code class='i'>#include &lt;vector&gt;</code>。vector 是會自動長大的陣列，不用先決定大小。",
+    "角括號裡放元素型別，這是 C++ 泛型的寫法。"]},
+
+{c:"vec", zh:"宣告長度 n、全部初始化為 0 的 vector v", en:"Declare a vector v of length n filled with zeros.",
+ a:["vector<int> v(n, 0);","vector<int> v(n);"],
+ w:["小括號裡第一個是長度、第二個是初始值。只給長度時 int 也會自動填 0。",
+    "<span class='trap'>別跟大括號搞混：</span><code class='i'>vector&lt;int&gt; v{n, 0};</code> 是建立「內容為 n 和 0」的兩元素 vector，完全不同。"]},
+
+{c:"vec", zh:"把 x 加到 vector v 的尾巴", en:"Append x to the end of the vector v.",
+ a:["v.push_back(x);"],
+ w:["這是 vector 最常用的動作，對應 Python 的 append。",
+    "取得目前元素個數用 <code class='i'>v.size()</code>，清空用 <code class='i'>v.clear()</code>。多筆測資時記得每輪清空。"]},
+
+{c:"vec", zh:"用 range-for 走訪 vector v 的每個 int 元素 x", en:"Iterate over every int element x of the vector v with a range-for.",
+ a:["for (int x : v) {"],
+ w:["C++11 之後的寫法，讀起來就是「對 v 裡的每個 x」，跟 Python 的 for x in v 幾乎一樣。",
+    "要修改元素得寫成 <code class='i'>for (int &amp;x : v)</code>，加了 &amp; 才是參照。"]},
+
+{c:"vec", zh:"把整個 vector v 由小到大排序", en:"Sort the whole vector v in ascending order.",
+ a:["sort(v.begin(), v.end());"],
+ w:["需要 <code class='i'>#include &lt;algorithm&gt;</code>。傳的是「起點和終點的迭代器」，不是 vector 本身。",
+    "普通陣列也能用：<code class='i'>sort(a, a + n);</code>"]},
+
+{c:"vec", zh:"把 vector v 由大到小排序", en:"Sort the vector v in descending order.",
+ a:["sort(v.begin(), v.end(), greater<int>());"],
+ w:["第三個參數是比較規則，<code class='i'>greater&lt;int&gt;()</code> 是內建的「大的排前面」。後面那對括號不能少。",
+    "自訂規則用 lambda：<code class='i'>sort(v.begin(), v.end(), [](int a, int b){ return a &gt; b; });</code>"]},
+
+{c:"vec", zh:"宣告 3 列 4 行、全部為 0 的二維 vector g", en:"Declare a 3-by-4 two-dimensional vector g filled with zeros.",
+ a:["vector<vector<int>> g(3, vector<int>(4, 0));"],
+ w:["讀法是「一個裝 3 個 vector 的 vector，每個內層 vector 有 4 個 0」。",
+    "看起來很長，但它比 C 的固定陣列彈性——列數行數可以是變數。"]},
+
+{c:"str", zh:"宣告一個 string 變數 s", en:"Declare a string variable s.",
+ a:["string s;"],
+ w:["需要 <code class='i'>#include &lt;string&gt;</code>。它會自動管理長度，不用像 C 一樣煩惱陣列開多大。",
+    "取長度用 <code class='i'>s.size()</code> 或 <code class='i'>s.length()</code>，兩個完全一樣。"]},
+
+{c:"str", zh:"把 string s 原地反轉", en:"Reverse the string s in place.",
+ a:["reverse(s.begin(), s.end());"],
+ w:["algorithm 提供，跟 sort 一樣傳頭尾迭代器。它是<b>直接改</b> s，不是回傳新字串。",
+    "vector 也能用同一招反轉。"]},
+
+{c:"str", zh:"判斷 string s 是不是回文（布林運算式）", en:"The boolean expression testing whether the string s is a palindrome.",
+ a:["s == string(s.rbegin(), s.rend())"],
+ w:["<code class='i'>rbegin/rend</code> 是反向迭代器，用它們建一個新 string 就是反轉版本。",
+    "C++ 的 string <b>可以</b>直接用 == 比較內容（跟 C 的字元陣列不同），這點很方便。"]},
+
+{c:"str", zh:"取出 s 從索引 2 開始、長度 3 的子字串", en:"Take the substring of s starting at index 2 with length 3.",
+ a:["s.substr(2, 3)"],
+ w:["<span class='trap'>第二個參數是「長度」不是「結束位置」</span>，跟 Python 切片的邏輯不同，最容易搞混。",
+    "只給一個參數就是「從那裡取到結尾」。"]},
+
+{c:"str", zh:"把 string s 轉成整數", en:"Convert the string s to an integer.",
+ a:["stoi(s)"],
+ w:["C++11 之後的內建函式。long long 用 <code class='i'>stoll</code>，double 用 <code class='i'>stod</code>。",
+    "反過來整數轉字串用 <code class='i'>to_string(n)</code>，位數處理題很常用。"]},
+
+{c:"math", zh:"a 除以 b 的整數商", en:"The integer quotient of a divided by b.",
+ a:["a / b"],
+ w:["兩個 int 相除就是整數除法，小數直接砍掉，跟 C 一樣。",
+    "要小數就轉型：<code class='i'>(double)a / b</code>。"]},
+
+{c:"math", zh:"取 a 和 b 之中較大的值", en:"Get the larger of a and b.",
+ a:["max(a, b)"],
+ w:["C++ 有內建 <code class='i'>max</code>／<code class='i'>min</code>（在 algorithm 裡），C 沒有。",
+    "<span class='trap'>兩個參數型別必須一樣</span>，<code class='i'>max(3, 5LL)</code> 會編譯錯誤，要自己轉型。"]},
+
+{c:"math", zh:"求 a 和 b 的最大公因數（GCC 內建）", en:"Get the greatest common divisor of a and b using the GCC builtin.",
+ a:["__gcd(a, b)"],
+ w:["GCC 內建函式，前面是兩條底線。CPE 考場是 GCC，可以直接用。",
+    "最小公倍數用 <code class='i'>a / __gcd(a, b) * b</code>——<b>先除再乘</b>可以避免中途溢位。"]},
+
+{c:"math", zh:"宣告一個 long long 變數 x", en:"Declare a long long variable x.",
+ a:["long long x;"],
+ w:["int 上限約 21 億，超過就要 long long。C++ 跟 C 一樣沒有自動大數。",
+    "常見簡寫是 <code class='i'>#define ll long long</code> 或 <code class='i'>typedef long long ll;</code>"]},
+
+{c:"sim", zh:"交換 a 和 b 的值", en:"Swap the values of a and b.",
+ a:["swap(a, b);"],
+ w:["C++ 內建，不需要暫存變數，這點比 C 方便。",
+    "vector、string 也都能直接 swap。"]},
+
+{c:"sim", zh:"宣告一個 key 是 string、value 是 int 的 map，名字叫 cnt", en:"Declare a map from string to int called cnt.",
+ a:["map<string, int> cnt;"],
+ w:["需要 <code class='i'>#include &lt;map&gt;</code>。map 會自動依 key 排序，走訪時就是排好的順序。",
+    "計數直接寫 <code class='i'>cnt[s]++;</code> 就好——不存在的 key 會自動建立並初始化為 0。"]},
+
+{c:"sim", zh:"重複執行 t 次的迴圈，寫出那一行", en:"Write the loop line that repeats t times.",
+ a:["for (int i = 0; i < t; i++) {"],
+ w:["跟 C 完全一樣的三段式 for。",
+    "Case 編號從 1 開始：<code class='i'>for (int k = 1; k &lt;= t; k++)</code>。"]},
+
+{c:"prime", zh:"從 2 試除到根號 n，寫出那行 for", en:"Write the trial-division for loop up to the square root of n.",
+ a:["for (int i = 2; i * i <= n; i++) {"],
+ w:["用 <code class='i'>i * i &lt;= n</code> 避免 sqrt 的浮點誤差，也不用 include cmath。",
+    "n 很大時 i * i 可能溢位，那就把 i 宣告成 long long。"]},
+
+{c:"sim", zh:"寫出 main 函式的開頭那一行", en:"Write the opening line of the main function.",
+ a:["int main() {"],
+ w:["跟 C 相同。結尾的 <code class='i'>return 0;</code> 在 C++ 可以省略，編譯器會自動補。",
+    "競賽習慣是在 main 第一行放加速那兩句。"]},
+
+{c:"sim", zh:"判斷 (r, c) 有沒有超出 n 列 m 行的邊界（超出為真）", en:"Test whether (r, c) is outside an n-by-m grid.",
+ a:["r < 0 || r >= n || c < 0 || c >= m"],
+ w:["四個方向缺一不可。",
+    "用 vector 的話可以改用 <code class='i'>g.at(r)</code> 存取，越界會丟例外比較好抓，但速度較慢，比賽時仍以自己檢查為主。"]}
+];
+/* ===================== Java ===================== */
+const D_JAVA = [
+{c:"io", zh:"建立讀取標準輸入的 Scanner，名字叫 sc", en:"Create a Scanner named sc reading from standard input.",
+ a:["Scanner sc = new Scanner(System.in);"], hint:"import java.util.Scanner;",
+ w:["Java 讀輸入的標準開場。<code class='i'>System.in</code> 就是標準輸入串流。",
+    "<span class='trap'>Scanner 很慢</span>，資料量大時會 TLE，那時要改用 BufferedReader。一星題用 Scanner 通常夠。"]},
+
+{c:"io", zh:"用 sc 讀入一個整數，存進新變數 n", en:"Read an integer into a new variable n using sc.",
+ a:["int n = sc.nextInt();"],
+ w:["Java 是強型別，宣告時就要寫死型別。對應的還有 nextLong、nextDouble。",
+    "<code class='i'>nextInt()</code> 只吃掉數字本身，<b>後面的換行還留在緩衝區裡</b>。"]},
+
+{c:"io", zh:"用 sc 讀入一整行文字，存進新變數 s", en:"Read a whole line of text into a new variable s using sc.",
+ a:["String s = sc.nextLine();"],
+ w:["<span class='trap'>Java 最惡名昭彰的坑：</span>先 nextInt() 再 nextLine()，第一個 nextLine() 只會讀到殘留的換行、拿到空字串。",
+    "解法是中間多呼叫一次 <code class='i'>sc.nextLine();</code> 把換行吃掉。無數人卡在這裡。"]},
+
+{c:"io", zh:"一直讀整數到沒有為止，寫出那行 while", en:"Loop reading integers while more input remains.",
+ a:["while (sc.hasNextInt()) {"],
+ w:["<code class='i'>hasNextInt()</code> 先問「還有沒有下一個整數」，有才進迴圈。這就是 Java 的 EOF 判斷。",
+    "讀行用 <code class='i'>hasNextLine()</code>，讀任意 token 用 <code class='i'>hasNext()</code>。"]},
+
+{c:"io", zh:"印出 n 並換行", en:"Print n followed by a newline.",
+ a:["System.out.println(n);"],
+ w:["<code class='i'>println</code> 自動換行，<code class='i'>print</code> 不換行。這行字很長，打熟就好。",
+    "<span class='trap'>大量輸出時 println 會慢</span>，要先用 StringBuilder 收集起來最後一次印出。"]},
+
+{c:"io", zh:"用 printf 印出 Case 1: 42 格式（變數 k 和 ans）", en:"Print the format Case 1: 42 with printf using k and ans.",
+ a:["System.out.printf(\"Case %d: %d%n\", k, ans);","System.out.printf(\"Case %d: %d\\n\", k, ans);"],
+ w:["Java 的 printf 格式跟 C 幾乎一樣，換行可以用 <code class='i'>%n</code> 或 <code class='i'>\\n</code>。",
+    "也可以用字串相接：<code class='i'>System.out.println(\"Case \" + k + \": \" + ans);</code>，Java 的 + 會自動把數字轉字串。"]},
+
+{c:"io", zh:"用 printf 印出 x，固定小數兩位並換行", en:"Print x with two decimals and a newline using printf.",
+ a:["System.out.printf(\"%.2f%n\", x);","System.out.printf(\"%.2f\\n\", x);"],
+ w:["<code class='i'>%.2f</code> 跟 C 一樣，會四捨五入並補零。",
+    "x 必須是 double 或 float，餵 int 進去會丟 IllegalFormatConversionException。"]},
+
+{c:"io", zh:"寫出 main 方法的完整簽名那一行", en:"Write the full signature line of the main method.",
+ a:["public static void main(String[] args) {"],
+ w:["Java 的進入點，五個部分一個都不能少或拼錯，否則執行時找不到 main。",
+    "<span class='trap'>還要注意檔名：</span>public class 的名字必須跟檔名一模一樣。UVa 上通常要求類別命名為 Main。"]},
+
+{c:"str", zh:"取得字串 s 的長度", en:"Get the length of the string s.",
+ a:["s.length()"],
+ w:["<span class='trap'>字串是 length()（有括號的方法），陣列是 length（沒括號的欄位）</span>。Java 這兩個不一致，超常寫錯。",
+    "字串長度為 0 也可以用 <code class='i'>s.isEmpty()</code> 判斷。"]},
+
+{c:"str", zh:"判斷字串 a 和 b 的內容是否相同", en:"Test whether strings a and b have the same content.",
+ a:["a.equals(b)"],
+ w:["<span class='trap'>絕對不能用 ==：</span>那是在比「是不是同一個物件」，短字串因為快取有時會誤打誤撞成功，長字串就失敗，是超難抓的 bug。",
+    "忽略大小寫用 <code class='i'>a.equalsIgnoreCase(b)</code>。"]},
+
+{c:"str", zh:"把字串 s 轉成全大寫", en:"Convert the string s to uppercase.",
+ a:["s.toUpperCase()"],
+ w:["Java 的 String 是不可變的，所以這是回傳新字串，要寫 <code class='i'>s = s.toUpperCase();</code> 才會生效。",
+    "小寫是 <code class='i'>toLowerCase()</code>。"]},
+
+{c:"str", zh:"取出字串 s 的第 i 個字元", en:"Get the character at index i of the string s.",
+ a:["s.charAt(i)"],
+ w:["<span class='trap'>Java 的字串不能用 s[i]</span>，一定要用 charAt，這是從 C/Python 過來的人最常犯的錯。",
+    "回傳型別是 char，可以直接跟 <code class='i'>'a'</code> 這種字元字面值比較。"]},
+
+{c:"str", zh:"把字串 s 反轉（回傳新字串）", en:"Reverse the string s, returning a new string.",
+ a:["new StringBuilder(s).reverse().toString()"],
+ w:["String 本身沒有 reverse，要繞道 StringBuilder。三個步驟串在一起：包起來 → 反轉 → 轉回字串。",
+    "回文題就寫 <code class='i'>s.equals(new StringBuilder(s).reverse().toString())</code>。"]},
+
+{c:"str", zh:"把字串 s 依一個或多個空白切成陣列", en:"Split the string s on one or more spaces.",
+ a:["s.split(\"\\\\s+\")"],
+ w:["split 吃的是<b>正規表示式</b>。<code class='i'>\\s+</code> 表示一個以上的空白字元。",
+    "<span class='trap'>Java 字串裡的反斜線要寫兩次</span>，所以原始碼是 <code class='i'>\"\\\\s+\"</code>。直接寫 split(\" \") 遇到連續空白會產生空字串。"]},
+
+{c:"str", zh:"把字串 s 轉成整數", en:"Convert the string s to an integer.",
+ a:["Integer.parseInt(s)"],
+ w:["long 用 <code class='i'>Long.parseLong(s)</code>，double 用 <code class='i'>Double.parseDouble(s)</code>。",
+    "<span class='trap'>字串前後有空白會直接丟例外</span>，養成先 <code class='i'>s.trim()</code> 的習慣。"]},
+
+{c:"str", zh:"去掉字串 s 前後的空白", en:"Strip leading and trailing whitespace from s.",
+ a:["s.trim()"],
+ w:["回傳新字串，原本的 s 不變。",
+    "讀進來的每一行幾乎都該先 trim 再處理，尤其是要跟固定字串比對的時候。"]},
+
+{c:"arr", zh:"宣告一個長度為 n 的 int 陣列 a", en:"Declare an int array a of length n.",
+ a:["int[] a = new int[n];"],
+ w:["Java 的陣列一定要用 <code class='i'>new</code> 配置，長度可以是變數。",
+    "數字陣列會自動全部初始化為 0，不像 C 是垃圾值——這點比 C 安全。"]},
+
+{c:"arr", zh:"取得陣列 a 的長度", en:"Get the length of the array a.",
+ a:["a.length"],
+ w:["<span class='trap'>沒有括號。</span>陣列的 length 是欄位不是方法，跟字串的 length() 剛好相反。",
+    "這兩個搞混會直接編譯錯誤，看到錯誤訊息提到 length 就往這裡想。"]},
+
+{c:"arr", zh:"把 int 陣列 a 由小到大排序", en:"Sort the int array a in ascending order.",
+ a:["Arrays.sort(a);"], hint:"import java.util.Arrays;",
+ w:["直接改動原陣列，不回傳新的。",
+    "<span class='trap'>基本型別陣列不能直接反向排序</span>，<code class='i'>Arrays.sort(a, Collections.reverseOrder())</code> 只吃 Integer[]。int[] 要先排好再自己反轉。"]},
+
+{c:"arr", zh:"用 for-each 走訪 int 陣列 a 的每個元素 x", en:"Iterate over each element x of the int array a with a for-each.",
+ a:["for (int x : a) {"],
+ w:["冒號讀作「其中的」，整句是「對 a 其中的每個 int x」。",
+    "<span class='trap'>改 x 不會影響陣列</span>，因為 x 是複製出來的。要修改就得用索引的傳統 for。"]},
+
+{c:"arr", zh:"宣告 3 列 4 行的二維 int 陣列 g", en:"Declare a 3-by-4 two-dimensional int array g.",
+ a:["int[][] g = new int[3][4];"],
+ w:["兩組中括號代表兩個維度，全部自動初始化為 0。",
+    "取列數是 <code class='i'>g.length</code>，取行數是 <code class='i'>g[0].length</code>。"]},
+
+{c:"math", zh:"a 除以 b 的整數商", en:"The integer quotient of a divided by b.",
+ a:["a / b"],
+ w:["兩個 int 相除就是整數除法，跟 C/C++ 一樣，小數砍掉。",
+    "要小數就轉型：<code class='i'>(double) a / b</code>。"]},
+
+{c:"math", zh:"取 x 的絕對值", en:"The absolute value of x.",
+ a:["Math.abs(x)"],
+ w:["Java 的數學函式全部掛在 Math 底下，不用 import。",
+    "它會依參數型別自動回傳對應型別，int 進 int 出、double 進 double 出。"]},
+
+{c:"math", zh:"取 a 和 b 之中較大的值", en:"Get the larger of a and b.",
+ a:["Math.max(a, b)"],
+ w:["對應的還有 <code class='i'>Math.min</code>、<code class='i'>Math.pow</code>、<code class='i'>Math.sqrt</code>。",
+    "<span class='trap'>Math.pow 回傳 double</span>，要整數結果得自己轉型，而且大數會有精度問題。"]},
+
+{c:"math", zh:"n 的平方根", en:"The square root of n.",
+ a:["Math.sqrt(n)"],
+ w:["回傳 double。判斷完全平方數一樣要先取整再平方回去驗證，別直接比浮點數。",
+    "試除法建議用 <code class='i'>i * i &lt;= n</code> 避開這個問題。"]},
+
+{c:"math", zh:"宣告一個 long 變數 x", en:"Declare a long variable x.",
+ a:["long x;"],
+ w:["Java 的 long 就是 64 位元，相當於 C 的 long long。int 上限一樣約 21 億。",
+    "字面值超過 int 範圍要加尾綴：<code class='i'>long x = 10000000000L;</code>，忘了加 L 會編譯錯誤。"]},
+
+{c:"prime", zh:"從 2 試除到根號 n，寫出那行 for", en:"Write the trial-division for loop up to the square root of n.",
+ a:["for (int i = 2; i * i <= n; i++) {"],
+ w:["跟 C/C++ 完全一樣，用乘法避開浮點誤差。",
+    "Java 沒有內建 gcd（BigInteger 才有），輾轉相除要自己寫。"]},
+
+{c:"sim", zh:"重複執行 t 次的迴圈，寫出那一行", en:"Write the loop line that repeats t times.",
+ a:["for (int i = 0; i < t; i++) {"],
+ w:["三段式 for，跟 C 系列一致。",
+    "Case 編號從 1 起算：<code class='i'>for (int k = 1; k &lt;= t; k++)</code>。"]},
+
+{c:"sim", zh:"交換整數 a 和 b 的值（含暫存變數宣告）", en:"Swap the integers a and b, declaring a temporary.",
+ a:["int t = a; a = b; b = t;"],
+ w:["<span class='trap'>Java 沒有內建 swap</span>（Collections.swap 只能用在 List），基本型別一定要暫存變數。",
+    "而且 Java 全部是傳值呼叫，寫一個 swap(int a, int b) 方法是<b>沒有效果的</b>。"]},
+
+{c:"sim", zh:"判斷 (r, c) 有沒有超出 n 列 m 行的邊界（超出為真）", en:"Test whether (r, c) is outside an n-by-m grid.",
+ a:["r < 0 || r >= n || c < 0 || c >= m"],
+ w:["四個方向都要檢查。",
+    "<span class='trap'>Java 越界會丟 ArrayIndexOutOfBoundsException</span>——比 C 好，至少會當場炸給你看，不會默默算錯。在 judge 上表現為 RE 而不是 WA。"]},
+
+{c:"sim", zh:"用 HashMap 統計 String 出現次數，宣告那個 map 叫 cnt", en:"Declare a HashMap called cnt counting occurrences of Strings.",
+ a:["Map<String, Integer> cnt = new HashMap<>();","HashMap<String, Integer> cnt = new HashMap<>();"], hint:"import java.util.*;",
+ w:["角括號裡只能放物件型別，所以是 <code class='i'>Integer</code> 不是 int。右邊的 <code class='i'>&lt;&gt;</code> 可以留空讓編譯器推斷。",
+    "計數寫 <code class='i'>cnt.put(s, cnt.getOrDefault(s, 0) + 1);</code>——getOrDefault 可以省掉判斷 key 存不存在。"]}
+];
+
+/* ===================== 各語言題解 ===================== */
+const PCODE = {
+"CPE10406 / UVA10041": {
+c:"#include <stdio.h>\n#include <stdlib.h>\n\nint cmp(const void *x, const void *y) {\n    return *(int*)x - *(int*)y;\n}\n\nint main() {\n    int t, n, a[505];\n    scanf(\"%d\", &t);\n    while (t--) {\n        scanf(\"%d\", &n);\n        for (int i = 0; i < n; i++) scanf(\"%d\", &a[i]);\n        qsort(a, n, sizeof(int), cmp);\n        int mid = a[n / 2], sum = 0;\n        for (int i = 0; i < n; i++) sum += abs(a[i] - mid);\n        printf(\"%d\\n\", sum);\n    }\n    return 0;\n}",
+cpp:"#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int t;\n    cin >> t;\n    while (t--) {\n        int n;\n        cin >> n;\n        vector<int> a(n);\n        for (int &x : a) cin >> x;\n        sort(a.begin(), a.end());\n        int mid = a[n / 2], sum = 0;\n        for (int x : a) sum += abs(x - mid);\n        cout << sum << \"\\n\";\n    }\n}",
+java:"import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int t = sc.nextInt();\n        while (t-- > 0) {\n            int n = sc.nextInt();\n            int[] a = new int[n];\n            for (int i = 0; i < n; i++) a[i] = sc.nextInt();\n            Arrays.sort(a);\n            int mid = a[n / 2], sum = 0;\n            for (int x : a) sum += Math.abs(x - mid);\n            System.out.println(sum);\n        }\n    }\n}"},
+
+"CPE10407 / UVA10055": {
+c:"#include <stdio.h>\n\nint main() {\n    long long a, b;\n    while (scanf(\"%lld %lld\", &a, &b) == 2) {\n        printf(\"%lld\\n\", a > b ? a - b : b - a);\n    }\n    return 0;\n}",
+cpp:"#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long a, b;\n    while (cin >> a >> b) {\n        cout << llabs(a - b) << \"\\n\";\n    }\n}",
+java:"import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextLong()) {\n            long a = sc.nextLong(), b = sc.nextLong();\n            System.out.println(Math.abs(a - b));\n        }\n    }\n}"},
+
+"CPE10411 / UVA10071": {
+c:"#include <stdio.h>\n\nint main() {\n    int v, t;\n    while (scanf(\"%d %d\", &v, &t) == 2) {\n        printf(\"%d\\n\", 2 * v * t);\n    }\n    return 0;\n}",
+cpp:"#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int v, t;\n    while (cin >> v >> t) {\n        cout << 2 * v * t << \"\\n\";\n    }\n}",
+java:"import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextInt()) {\n            int v = sc.nextInt(), t = sc.nextInt();\n            System.out.println(2 * v * t);\n        }\n    }\n}"},
+
+"CPE10400 / UVA100": {
+c:"#include <stdio.h>\n\nint length(long long n) {\n    int c = 1;\n    while (n != 1) {\n        n = (n % 2 == 0) ? n / 2 : 3 * n + 1;\n        c++;\n    }\n    return c;\n}\n\nint main() {\n    int i, j;\n    while (scanf(\"%d %d\", &i, &j) == 2) {\n        int lo = i < j ? i : j, hi = i < j ? j : i, best = 0;\n        for (int k = lo; k <= hi; k++) {\n            int len = length(k);\n            if (len > best) best = len;\n        }\n        printf(\"%d %d %d\\n\", i, j, best);\n    }\n    return 0;\n}",
+cpp:"#include <bits/stdc++.h>\nusing namespace std;\n\nint length(long long n) {\n    int c = 1;\n    while (n != 1) {\n        n = (n % 2 == 0) ? n / 2 : 3 * n + 1;\n        c++;\n    }\n    return c;\n}\n\nint main() {\n    int i, j;\n    while (cin >> i >> j) {\n        int lo = min(i, j), hi = max(i, j), best = 0;\n        for (int k = lo; k <= hi; k++) best = max(best, length(k));\n        cout << i << \" \" << j << \" \" << best << \"\\n\";\n    }\n}",
+java:"import java.util.*;\n\npublic class Main {\n    static int length(long n) {\n        int c = 1;\n        while (n != 1) {\n            n = (n % 2 == 0) ? n / 2 : 3 * n + 1;\n            c++;\n        }\n        return c;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextInt()) {\n            int i = sc.nextInt(), j = sc.nextInt();\n            int lo = Math.min(i, j), hi = Math.max(i, j), best = 0;\n            for (int k = lo; k <= hi; k++) best = Math.max(best, length(k));\n            System.out.println(i + \" \" + j + \" \" + best);\n        }\n    }\n}"},
+
+"CPE10405 / UVA10038": {
+c:"#include <stdio.h>\n#include <string.h>\n\nint main() {\n    int n;\n    while (scanf(\"%d\", &n) == 1) {\n        int a[3005], seen[3005];\n        memset(seen, 0, sizeof(seen));\n        for (int i = 0; i < n; i++) scanf(\"%d\", &a[i]);\n        int ok = 1;\n        for (int i = 0; i + 1 < n; i++) {\n            int d = a[i] - a[i + 1];\n            if (d < 0) d = -d;\n            if (d < 1 || d > n - 1 || seen[d]) { ok = 0; }\n            else seen[d] = 1;\n        }\n        printf(ok ? \"Jolly\\n\" : \"Not jolly\\n\");\n    }\n    return 0;\n}",
+cpp:"#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int n;\n    while (cin >> n) {\n        vector<int> a(n);\n        for (int &x : a) cin >> x;\n        set<int> d;\n        for (int i = 0; i + 1 < n; i++) d.insert(abs(a[i] - a[i + 1]));\n        set<int> want;\n        for (int i = 1; i < n; i++) want.insert(i);\n        cout << (d == want ? \"Jolly\" : \"Not jolly\") << \"\\n\";\n    }\n}",
+java:"import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextInt()) {\n            int n = sc.nextInt();\n            int[] a = new int[n];\n            for (int i = 0; i < n; i++) a[i] = sc.nextInt();\n            Set<Integer> d = new HashSet<>();\n            for (int i = 0; i + 1 < n; i++) d.add(Math.abs(a[i] - a[i + 1]));\n            Set<Integer> want = new HashSet<>();\n            for (int i = 1; i < n; i++) want.add(i);\n            System.out.println(d.equals(want) ? \"Jolly\" : \"Not jolly\");\n        }\n    }\n}"},
+
+"CPE22131 / UVA272": {
+c:"#include <stdio.h>\n\nint main() {\n    int ch, open = 1;\n    while ((ch = getchar()) != EOF) {\n        if (ch == '\"') {\n            printf(open ? \"``\" : \"''\");\n            open = !open;\n        } else {\n            putchar(ch);\n        }\n    }\n    return 0;\n}",
+cpp:"#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    char ch;\n    bool open = true;\n    while (cin.get(ch)) {\n        if (ch == '\"') {\n            cout << (open ? \"``\" : \"''\");\n            open = !open;\n        } else {\n            cout << ch;\n        }\n    }\n}",
+java:"import java.io.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        StringBuilder sb = new StringBuilder();\n        boolean open = true;\n        int ch;\n        while ((ch = br.read()) != -1) {\n            if (ch == '\"') {\n                sb.append(open ? \"``\" : \"''\");\n                open = !open;\n            } else {\n                sb.append((char) ch);\n            }\n        }\n        System.out.print(sb);\n    }\n}"},
+
+"CPE10453 / UVA10783": {
+c:"#include <stdio.h>\n\nint main() {\n    int t, a, b;\n    scanf(\"%d\", &t);\n    for (int k = 1; k <= t; k++) {\n        scanf(\"%d %d\", &a, &b);\n        int sum = 0;\n        for (int x = a; x <= b; x++)\n            if (x % 2) sum += x;\n        printf(\"Case %d: %d\\n\", k, sum);\n    }\n    return 0;\n}",
+cpp:"#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int t;\n    cin >> t;\n    for (int k = 1; k <= t; k++) {\n        int a, b, sum = 0;\n        cin >> a >> b;\n        for (int x = a; x <= b; x++)\n            if (x % 2) sum += x;\n        cout << \"Case \" << k << \": \" << sum << \"\\n\";\n    }\n}",
+java:"import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int t = sc.nextInt();\n        for (int k = 1; k <= t; k++) {\n            int a = sc.nextInt(), b = sc.nextInt(), sum = 0;\n            for (int x = a; x <= b; x++)\n                if (x % 2 != 0) sum += x;\n            System.out.printf(\"Case %d: %d%n\", k, sum);\n        }\n    }\n}"},
+
+"CPE10454 / UVA10812": {
+c:"#include <stdio.h>\n\nint main() {\n    int t, s, d;\n    scanf(\"%d\", &t);\n    while (t--) {\n        scanf(\"%d %d\", &s, &d);\n        if (s < d || (s - d) % 2 != 0) printf(\"impossible\\n\");\n        else printf(\"%d %d\\n\", (s + d) / 2, (s - d) / 2);\n    }\n    return 0;\n}",
+cpp:"#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int t;\n    cin >> t;\n    while (t--) {\n        int s, d;\n        cin >> s >> d;\n        if (s < d || (s - d) % 2 != 0) cout << \"impossible\\n\";\n        else cout << (s + d) / 2 << \" \" << (s - d) / 2 << \"\\n\";\n    }\n}",
+java:"import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int t = sc.nextInt();\n        while (t-- > 0) {\n            int s = sc.nextInt(), d = sc.nextInt();\n            if (s < d || (s - d) % 2 != 0) System.out.println(\"impossible\");\n            else System.out.println((s + d) / 2 + \" \" + (s - d) / 2);\n        }\n    }\n}"}
+};
+
+/* ===================== 語言表 ===================== */
+const LANGS = {
+  py:   {label:"Python", short:"Py",   set:null},
+  c:    {label:"C",      short:"C",    set:D_C},
+  cpp:  {label:"C++",    short:"C++",  set:D_CPP},
+  java: {label:"Java",   short:"Java", set:D_JAVA}
+};
+
+const CATS_EXTRA = {
+  vec: {zh:"vector 容器", en:"Vectors",  c:"var(--green)"},
+  arr: {zh:"陣列",        en:"Arrays",   c:"var(--green)"}
+};
 /* ===================== 分類 ===================== */
 const CATS = {
   io:    {zh:"輸入輸出",     en:"Input / Output",   c:"var(--cyan)"},
@@ -224,6 +768,7 @@ const CATS = {
   sort:  {zh:"排序與中位數", en:"Sorting",          c:"var(--cyan)"},
   sim:   {zh:"模擬與結構",   en:"Simulation",       c:"var(--purple)"}
 };
+Object.assign(CATS, CATS_EXTRA);
 
 /* ===================== 語法速打 ===================== */
 const D = [
@@ -505,6 +1050,10 @@ const D = [
     "Train Swapping 那種泡沫排序計數題會一直用到。"]}
 ];
 
+LANGS.py.set = D;
+const curSet = () => LANGS[S.clang].set;
+const statKey = i => S.clang + ":" + i;
+
 /* ===================== 題型拆解 ===================== */
 const P = [
 {id:"CPE10406 / UVA10041", name:"Vito's family",
@@ -696,7 +1245,7 @@ async function saveState(o){
   try{ await window.storage.set(KEY, JSON.stringify(o)); }catch(e){}
 }
 
-let S = {lang:'both', streak:0, ac:0, today:0, todayDate:'', lastDone:'', stat:{}, solved:{}};
+let S = {lang:'both', clang:'py', streak:0, ac:0, today:0, todayDate:'', lastDone:'', stat:{}, solved:{}};
 const todayStr = () => new Date().toLocaleDateString('sv');
 const yestStr  = () => new Date(Date.now() - 86400000).toLocaleDateString('sv');
 
@@ -743,6 +1292,19 @@ function setLang(l){
 }
 document.querySelectorAll('#lang button').forEach(b => b.onclick = () => setLang(b.dataset.l));
 
+function setClang(l){
+  if(!LANGS[l]) l = 'py';
+  S.clang = l;
+  document.querySelectorAll('#clang button').forEach(b => b.classList.toggle('on', b.dataset.c === l));
+  saveState(S);
+}
+document.querySelectorAll('#clang button').forEach(b => b.onclick = () => {
+  if(S.clang === b.dataset.c) return;
+  setClang(b.dataset.c);
+  nextDrill();
+  showSteps(false);
+});
+
 /* ===================== 語法速打 ===================== */
 const norm  = s => s.replace(/[\u201C\u201D]/g,'"').replace(/[\u2018\u2019]/g,"'").replace(/"/g,"'").replace(/\s+/g,' ').trim();
 const tight = s => norm(s).replace(/\s/g,'');
@@ -750,18 +1312,19 @@ const tight = s => norm(s).replace(/\s/g,'');
 let cur = 0, phase = 'answer', hinted = false;
 
 function pickDrill(){
-  const w = D.map((_,i)=>{
-    const st = S.stat[i] || {ok:0,bad:0};
+  const set = curSet();
+  const w = set.map((_,i)=>{
+    const st = S.stat[statKey(i)] || {ok:0,bad:0};
     return Math.max(0.2, 1 + st.bad*4 + (st.ok===0 ? 2.5 : 0) - Math.min(st.ok,4)*0.35);
   });
   const tot = w.reduce((a,b)=>a+b,0);
   let r = Math.random()*tot;
-  for(let i=0;i<D.length;i++){ r -= w[i]; if(r<=0) return i; }
+  for(let i=0;i<set.length;i++){ r -= w[i]; if(r<=0) return i; }
   return 0;
 }
 
 function renderDrillText(){
-  const it = D[cur], cat = CATS[it.c];
+  const it = curSet()[cur], cat = CATS[it.c];
   $('d-dot').style.background = cat.c;
   $('d-cat').textContent = S.lang === 'en' ? cat.en : cat.zh;
   const zh = $('d-zh'), en = $('d-en');
@@ -783,7 +1346,7 @@ function nextDrill(){
   cur = pickDrill(); phase = 'answer'; hinted = false;
   renderDrillText();
   const inp = $('d-in');
-  inp.value = ''; inp.disabled = false; inp.placeholder = '在這裡打出 Python';
+  inp.value = ''; inp.disabled = false; inp.placeholder = '在這裡打出 ' + LANGS[S.clang].label;
   $('d-vd').className = 'verdict'; $('d-vd').innerHTML = '';
   $('d-go').textContent = '送出評判';
   $('d-go').classList.remove('hide');
@@ -805,7 +1368,7 @@ function creditAC(){
 }
 
 function submit(){
-  const it = D[cur];
+  const it = curSet()[cur];
   const raw = $('d-in').value;
   if(!raw.trim()) return;
 
@@ -829,11 +1392,11 @@ function submit(){
 
   const exact = it.a.some(a => norm(a) === norm(raw));
   const loose = it.a.some(a => tight(a) === tight(raw));
-  const st = S.stat[cur] || {ok:0,bad:0};
+  const st = S.stat[statKey(cur)] || {ok:0,bad:0};
   const vd = $('d-vd');
 
   if(exact || loose){
-    st.ok++; S.stat[cur] = st;
+    st.ok++; S.stat[statKey(cur)] = st;
     if(!hinted) creditAC();
     let extra = '';
     if(!exact) extra += "<div class='note'>寫法可以，但空白排版跟慣例不同。標準寫法：<code class='i'>" + esc(it.a[0]) + "</code></div>";
@@ -846,7 +1409,7 @@ function submit(){
     $('d-next').classList.remove('hide');
     balloon(hinted ? 1 : 2);
   }else{
-    st.bad++; S.stat[cur] = st;
+    st.bad++; S.stat[statKey(cur)] = st;
     const alts = it.a.slice(1).map(a => "<span class='alt'># 也可以：" + esc(a) + "</span>").join('\n');
     vd.innerHTML = "<span class='stamp wa'>Wrong Answer</span>"
       + "<div class='note'>你寫的：<code class='i'>" + esc(raw.trim()) + "</code></div>"
@@ -869,7 +1432,7 @@ $('d-next').onclick = nextDrill;
 $('d-hint').onclick = () => {
   if(phase !== 'answer') return;
   hinted = true;
-  const a = D[cur].a[0];
+  const a = curSet()[cur].a[0];
   $('d-in').value = a.slice(0, Math.max(3, Math.ceil(a.length * 0.28)));
   $('d-in').focus();
 };
@@ -913,8 +1476,10 @@ function showSteps(advance){
         pAt++;
         if(pAt === p.steps.length){
           const vd = $('p-vd');
+          const code = (S.clang === 'py') ? p.code : ((PCODE[p.id] || {})[S.clang] || p.code);
           vd.innerHTML = "<span class='stamp ac'>順序正確</span>"
-            + "<pre class='ans'>" + esc(p.code) + "</pre>"
+            + "<div class='note' style='margin-top:10px'>" + LANGS[S.clang].label + " 解法</div>"
+            + "<pre class='ans'>" + esc(code) + "</pre>"
             + "<div class='why'><h4>這題真正的考點</h4><p>" + p.key + "</p></div>";
           vd.classList.add('show');
           balloon(3);
@@ -1005,6 +1570,7 @@ document.querySelectorAll('.tab').forEach(t => {
   const t = todayStr();
   if(S.todayDate !== t){ S.today = 0; S.todayDate = t; }
   if(S.lastDone !== t && S.lastDone !== yestStr()) S.streak = 0;
+  setClang(S.clang || 'py');
   setLang(S.lang || 'both');
   paint();
   nextDrill();
@@ -1014,11 +1580,7 @@ document.querySelectorAll('.tab').forEach(t => {
 
 </script>
 <script>
-if('serviceWorker' in navigator){
-  window.addEventListener('load', function(){
-    navigator.serviceWorker.register('sw.js').catch(function(){});
-  });
-}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
 </script>
 </body>
 </html>
